@@ -62,3 +62,10 @@ class AccountsFullException(HTTPException):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This system has no more room for accounts",
         )
+
+
+class AdminOnlyException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only admins can do this"
+        )
