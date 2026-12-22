@@ -34,7 +34,10 @@ class QuotaService:
     @classmethod
     async def enter(cls, owner: Owner) -> None:
         """Gives the account a place in the system, unless it has one."""
-        if owner.unlimited or await AccountModel.get(owner_id=owner.id):
+        if account := await AccountModel.get(owner_id=owner.id):
+            await cls._remember_person(account, owner)
+            return
+        if owner.unlimited:
             return
         await cls._lock("new accounts")
         # It may have got its place while this request waited
@@ -42,7 +45,19 @@ class QuotaService:
             return
         if await cls.is_full(owner):
             raise AccountsFullException()
-        await AccountModel.new(owner_id=owner.id)
+        await AccountModel.new(
+            owner_id=owner.id, name=owner.name[:255], email=owner.email[:255]
+        )
+
+    @staticmethod
+    async def _remember_person(account: AccountModel, owner: Owner) -> None:
+        changes = {
+            key: value[:255]
+            for key, value in (("name", owner.name), ("email", owner.email))
+            if value and value[:255] != getattr(account, key)
+        }
+        if changes:
+            await account.update(**changes)
 
     @staticmethod
     async def is_full(owner: Owner) -> bool:
@@ -78,7 +93,7 @@ class QuotaService:
         limits = await LimitsService.of(owner)
         if await cls._saved_runs(owner.id) >= limits.max_saved_runs:
             raise LimitReachedException(
-                f"You can keep up to {limits.max_saved_runs} runs. "
+                f"You can keep up to {limits.max_saved_runs} simulations. "
                 "Delete one to make room."
             )
 
@@ -90,13 +105,8 @@ class QuotaService:
             limits = await LimitsService.of(owner)
             if await cls._running(owner.id) >= limits.max_runs_at_once:
                 raise LimitReachedException(
-                    f"You can have {limits.max_runs_at_once} runs going at the same "
-                    "time. Wait for one to finish."
-                )
-            if await cls.started_today(owner.id) >= limits.max_runs_per_day:
-                raise LimitReachedException(
-                    f"You can start {limits.max_runs_per_day} runs in 24 hours. "
-                    "Try again later."
+                    f"You can have {limits.max_runs_at_once} simulations going at "
+                    "the same time. Wait for one to finish."
                 )
             # Always after the lock of the account, so two requests can't wait for
             # each other
@@ -118,7 +128,6 @@ class QuotaService:
         return UsageOut(
             scenarios=of(await cls._scenarios(owner.id), limits.max_scenarios),
             saved_runs=of(await cls._saved_runs(owner.id), limits.max_saved_runs),
-            runs_today=of(await cls.started_today(owner.id), limits.max_runs_per_day),
             runs_at_once=of(await cls._running(owner.id), limits.max_runs_at_once),
         )
 
@@ -149,16 +158,12 @@ class QuotaService:
         )
 
     @staticmethod
-    async def started_today(owner_id: int | None = None) -> int:
-        """By one account, or by all the ones that have limits."""
+    async def started_today() -> int:
+        """By all the accounts that have limits."""
         return await _count(
             RunStartModel,
             RunStartModel.created_at > datetime.utcnow() - DAY,
-            (
-                RunStartModel.limited.is_(True)
-                if owner_id is None
-                else RunStartModel.owner_id == owner_id
-            ),
+            RunStartModel.limited.is_(True),
         )
 
 

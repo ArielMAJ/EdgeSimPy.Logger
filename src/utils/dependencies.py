@@ -39,15 +39,19 @@ class Owner:
     """Admins have no limits."""
     email: str = ""
     """To find what an admin gave them. Empty when the caller doesn't know it."""
+    name: str = ""
 
 
 def current_owner_dependency(
     owner_id: OwnerId,
     unlimited: bool = Header(False, alias="X-OWNER-UNLIMITED"),
     email: str = Header("", alias="X-OWNER-EMAIL"),
+    name: str = Header("", alias="X-OWNER-NAME"),
 ) -> Owner:
     # Headers only take some characters, so the others come encoded
-    return Owner(owner_id, unlimited, unquote(email).strip().lower())
+    return Owner(
+        owner_id, unlimited, unquote(email).strip().lower(), unquote(name).strip()
+    )
 
 
 CurrentOwner = Annotated[Owner, Depends(current_owner_dependency)]
