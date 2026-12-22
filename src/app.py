@@ -9,6 +9,7 @@ from src.config.loguru import logger_config
 from src.entrypoints import monitoring, router
 from src.middleware.logger_middleware import LoggerMiddleware
 from src.utils.dependencies import api_key_dependency
+from src.utils.rate_limits import account_limit_dependency
 
 logger.configure(**logger_config())
 
@@ -52,6 +53,9 @@ def get_app() -> FastAPI:
         logger=logger,
     )
     _app.include_router(monitoring.router, tags=["Monitoring"])
-    _app.include_router(router=router, dependencies=[Depends(api_key_dependency)])
+    _app.include_router(
+        router=router,
+        dependencies=[Depends(api_key_dependency), Depends(account_limit_dependency)],
+    )
 
     return _app
