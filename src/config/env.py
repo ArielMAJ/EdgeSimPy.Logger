@@ -81,15 +81,14 @@ class Config:
     RUN_TIMEOUT_SECONDS = int(os.getenv("RUN_TIMEOUT_SECONDS", "900"))
     """Unfinished runs without news for this long are reported as failed."""
 
-    MAX_ACCOUNTS = int(os.getenv("MAX_ACCOUNTS", "100"))
+    MAX_ACCOUNTS = int(os.getenv("MAX_ACCOUNTS", "50"))
     """Accounts that can use the system. Admins always can, and don't count."""
 
     # What an account that is not an admin can use
-    MAX_SCENARIOS = int(os.getenv("MAX_SCENARIOS", "20"))
-    MAX_SAVED_RUNS = int(os.getenv("MAX_SAVED_RUNS", "50"))
-    MAX_RUNS_PER_DAY = int(os.getenv("MAX_RUNS_PER_DAY", "30"))
-    MAX_RUNS_AT_ONCE = int(os.getenv("MAX_RUNS_AT_ONCE", "4"))
-    MAX_RUNS_PER_DAY_OVERALL = int(os.getenv("MAX_RUNS_PER_DAY_OVERALL", "500"))
+    MAX_SCENARIOS = int(os.getenv("MAX_SCENARIOS", "5"))
+    MAX_SAVED_RUNS = int(os.getenv("MAX_SAVED_RUNS", "10"))
+    MAX_RUNS_AT_ONCE = int(os.getenv("MAX_RUNS_AT_ONCE", "2"))
+    MAX_RUNS_PER_DAY_OVERALL = int(os.getenv("MAX_RUNS_PER_DAY_OVERALL", "100"))
     """For all of them together, as anyone can create many accounts."""
 
 

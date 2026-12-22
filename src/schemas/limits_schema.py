@@ -3,13 +3,13 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+
 class Limits(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     max_accounts: int
     max_scenarios: int
     max_saved_runs: int
-    max_runs_per_day: int
     max_runs_at_once: int
     max_runs_per_day_overall: int
 
@@ -23,7 +23,6 @@ class LimitsChange(Limits):
     max_accounts: Limit
     max_scenarios: Limit
     max_saved_runs: Limit
-    max_runs_per_day: Limit
     max_runs_at_once: Limit
     max_runs_per_day_overall: Limit
 
@@ -52,7 +51,6 @@ class GrantChange(BaseModel):
     ]
     max_scenarios: Limit | None = None
     max_saved_runs: Limit | None = None
-    max_runs_per_day: Limit | None = None
     max_runs_at_once: Limit | None = None
 
 
@@ -63,5 +61,4 @@ class GrantOut(BaseModel):
     email: str
     max_scenarios: int | None
     max_saved_runs: int | None
-    max_runs_per_day: int | None
     max_runs_at_once: int | None

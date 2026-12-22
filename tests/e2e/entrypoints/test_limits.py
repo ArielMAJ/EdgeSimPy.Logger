@@ -28,7 +28,6 @@ def limits(monkeypatch):
     monkeypatch.setattr(Config, "MAX_SCENARIOS", 5)
     monkeypatch.setattr(Config, "MAX_SAVED_RUNS", 6)
     monkeypatch.setattr(Config, "MAX_RUNS_AT_ONCE", 2)
-    monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY", 3)
     monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY_OVERALL", 10**6)
 
 
@@ -79,7 +78,10 @@ async def test_flood_of_starts(client, owner):
     assert sum(response.status_code == 200 for response in responses) == 2
 
 
-async def test_deleting_runs_does_not_give_more_of_them(client, owner):
+async def test_deleting_runs_does_not_give_more_of_them(client, owner, monkeypatch):
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    started = (await client.get("/limits", headers=admin)).json()["runs_today"]
+    monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY_OVERALL", started + 3)
     scenario = await new_scenario(client, owner)
     for expected in (200, 200, 200, 403):
         run = await new_run(client, owner, scenario)
@@ -92,7 +94,7 @@ async def test_deleting_runs_does_not_give_more_of_them(client, owner):
             done = {"status": "succeeded"}
             await client.patch(f"/runs/{run}", json=done, headers=owner)
             await client.delete(f"/runs/{run}", headers=owner)
-    assert "24 hours" in claim.json()["detail"]
+    assert "tomorrow" in claim.json()["detail"]
     assert (await usage(client, owner))["saved_runs"]["used"] == 0
 
 

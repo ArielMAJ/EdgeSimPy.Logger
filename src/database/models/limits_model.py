@@ -16,6 +16,5 @@ class LimitsModel(ModelBase):
     max_accounts: Mapped[int] = mapped_column(Integer(), nullable=False)
     max_scenarios: Mapped[int] = mapped_column(Integer(), nullable=False)
     max_saved_runs: Mapped[int] = mapped_column(Integer(), nullable=False)
-    max_runs_per_day: Mapped[int] = mapped_column(Integer(), nullable=False)
     max_runs_at_once: Mapped[int] = mapped_column(Integer(), nullable=False)
     max_runs_per_day_overall: Mapped[int] = mapped_column(Integer(), nullable=False)
