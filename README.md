@@ -7,6 +7,7 @@ The database only has **metadata**: names, counts, status, summaries and where t
 | Endpoint | What it does |
 | --- | --- |
 | `/scenarios` | Scenarios of an account |
+| `/people` | Search of the accounts, for admins |
 | `/runs` | Runs of an account, their status and summary |
 | `POST /runs/{uuid}/claim` | Lets only one request start a run |
 
@@ -16,7 +17,7 @@ A run without news for `RUN_TIMEOUT_SECONDS` is shown as failed.
 
 ## Limits
 
-An account that is not an admin can have `MAX_SCENARIOS` scenarios and `MAX_SAVED_RUNS` runs, start `MAX_RUNS_PER_DAY` runs in 24 hours and have `MAX_RUNS_AT_ONCE` going. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
+An account that is not an admin can have `MAX_SCENARIOS` scenarios and `MAX_SAVED_RUNS` runs, and have `MAX_RUNS_AT_ONCE` going. How many runs it can start depends on its credits, which [EdgeSimPy.Credits](https://github.com/ArielMAJ/EdgeSimPy.Credits) keeps. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
 
 The environment variables are the first values. Admins can change them at `/limits`, which applies to the next request and keeps who made each change.
 
