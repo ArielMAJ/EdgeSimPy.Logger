@@ -1,0 +1,157 @@
+from datetime import datetime, timedelta
+from uuid import UUID
+
+from fastapi_async_sqlalchemy import db
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
+
+from src.config.env import Config
+from src.database.models.account_model import AccountModel
+from src.database.models.run_model import RunModel
+from src.database.models.run_start_model import RunStartModel
+from src.database.models.scenario_model import ScenarioModel
+from src.exceptions.http_exceptions import (
+    AccountsFullException,
+    LimitReachedException,
+    TooBusyException,
+)
+from src.schemas.usage_schema import Usage, UsageOut
+from src.utils.dependencies import Owner
+
+IN_PROGRESS = ("queued", "running")
+DAY = timedelta(days=1)
+
+
+class QuotaService:
+    """
+    Decides if an account can have one more of something.
+
+    Requests of the same account are decided one at a time: each one holds a lock until
+    its line is saved, so it is already counted when the next one is decided. Without
+    it, a thousand requests at once would all count the same number and all pass.
+    """
+
+    @classmethod
+    async def enter(cls, owner: Owner) -> None:
+        """Gives the account a place in the system, unless it has one."""
+        if owner.unlimited or await AccountModel.get(owner_id=owner.id):
+            return
+        await cls._lock("new accounts")
+        # It may have got its place while this request waited
+        if await AccountModel.get(owner_id=owner.id):
+            return
+        if await cls.is_full():
+            raise AccountsFullException()
+        await AccountModel.new(owner_id=owner.id)
+
+    @staticmethod
+    async def is_full() -> bool:
+        return await _count(AccountModel) >= Config.MAX_ACCOUNTS
+
+    @classmethod
+    async def reserve_scenario(cls, owner: Owner) -> None:
+        """Call in the same transaction that saves the scenario."""
+        if owner.unlimited:
+            return
+        await cls._lock(f"account:{owner.id}")
+        if await cls._scenarios(owner.id) >= Config.MAX_SCENARIOS:
+            raise LimitReachedException(
+                f"You can save up to {Config.MAX_SCENARIOS} scenarios. "
+                "Delete one to make room."
+            )
+
+    @classmethod
+    async def reserve_run(cls, owner: Owner) -> None:
+        """Call in the same transaction that saves the run."""
+        if owner.unlimited:
+            return
+        await cls._lock(f"account:{owner.id}")
+        if await cls._saved_runs(owner.id) >= Config.MAX_SAVED_RUNS:
+            raise LimitReachedException(
+                f"You can keep up to {Config.MAX_SAVED_RUNS} runs. "
+                "Delete one to make room."
+            )
+
+    @classmethod
+    async def reserve_start(cls, owner: Owner, run_uuid: UUID) -> None:
+        """Call in the same transaction that marks the run as started."""
+        if not owner.unlimited:
+            await cls._lock(f"account:{owner.id}")
+            if await cls._running(owner.id) >= Config.MAX_RUNS_AT_ONCE:
+                raise LimitReachedException(
+                    f"You can have {Config.MAX_RUNS_AT_ONCE} runs going at the same "
+                    "time. Wait for one to finish."
+                )
+            if await cls._started_today(owner.id) >= Config.MAX_RUNS_PER_DAY:
+                raise LimitReachedException(
+                    f"You can start {Config.MAX_RUNS_PER_DAY} runs in 24 hours. "
+                    "Try again later."
+                )
+            # Always after the lock of the account, so two requests can't wait for
+            # each other
+            await cls._lock("all accounts")
+            if await cls._started_today() >= Config.MAX_RUNS_PER_DAY_OVERALL:
+                raise LimitReachedException(
+                    "The simulator reached its limit for today. Try again tomorrow."
+                )
+        await RunStartModel.new(
+            owner_id=owner.id, run_uuid=run_uuid, limited=not owner.unlimited
+        )
+
+    @classmethod
+    async def usage(cls, owner: Owner) -> UsageOut:
+        def of(used: int, limit: int) -> Usage:
+            return Usage(used=used, limit=None if owner.unlimited else limit)
+
+        return UsageOut(
+            scenarios=of(await cls._scenarios(owner.id), Config.MAX_SCENARIOS),
+            saved_runs=of(await cls._saved_runs(owner.id), Config.MAX_SAVED_RUNS),
+            runs_today=of(await cls._started_today(owner.id), Config.MAX_RUNS_PER_DAY),
+            runs_at_once=of(await cls._running(owner.id), Config.MAX_RUNS_AT_ONCE),
+        )
+
+    @staticmethod
+    async def _lock(name: str) -> None:
+        """Waits for its turn. The lock ends with the transaction."""
+        try:
+            await db.session.execute(text("SET LOCAL lock_timeout = '5s'"))
+            await db.session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))"),
+                {"name": name},
+            )
+        except DBAPIError as error:
+            raise TooBusyException() from error
+
+    @staticmethod
+    async def _scenarios(owner_id: int) -> int:
+        return await _count(ScenarioModel, ScenarioModel.owner_id == owner_id)
+
+    @staticmethod
+    async def _saved_runs(owner_id: int) -> int:
+        return await _count(RunModel, RunModel.owner_id == owner_id)
+
+    @staticmethod
+    async def _running(owner_id: int) -> int:
+        return await _count(
+            RunModel, RunModel.owner_id == owner_id, RunModel.status.in_(IN_PROGRESS)
+        )
+
+    @staticmethod
+    async def _started_today(owner_id: int | None = None) -> int:
+        """By one account, or by all the ones that have limits."""
+        return await _count(
+            RunStartModel,
+            RunStartModel.created_at > datetime.utcnow() - DAY,
+            (
+                RunStartModel.limited.is_(True)
+                if owner_id is None
+                else RunStartModel.owner_id == owner_id
+            ),
+        )
+
+
+async def _count(model, *conditions) -> int:
+    result = await db.session.execute(
+        select(func.count()).select_from(model).where(*conditions)
+    )
+    return result.scalar_one()

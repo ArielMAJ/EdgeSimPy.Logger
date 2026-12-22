@@ -70,12 +70,27 @@ class Config:
     WORKERS_COUNT = int(os.getenv("WORKERS_COUNT", "1"))
     RELOAD = os.getenv("RELOAD", "true").lower() == "true"
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+    ENABLE_DOCS = os.getenv("ENABLE_DOCS", "false").lower() == "true"
 
     APPLICATION_ROOT = os.getenv("APPLICATION_ROOT", "")
 
     DATABASE: DatabaseConfig = DatabaseConfig()
 
     API_KEY: str = os.getenv("API_KEY")
+
+    RUN_TIMEOUT_SECONDS = int(os.getenv("RUN_TIMEOUT_SECONDS", "900"))
+    """Unfinished runs without news for this long are reported as failed."""
+
+    MAX_ACCOUNTS = int(os.getenv("MAX_ACCOUNTS", "100"))
+    """Accounts that can use the system. Admins always can, and don't count."""
+
+    # What an account that is not an admin can use
+    MAX_SCENARIOS = int(os.getenv("MAX_SCENARIOS", "20"))
+    MAX_SAVED_RUNS = int(os.getenv("MAX_SAVED_RUNS", "50"))
+    MAX_RUNS_PER_DAY = int(os.getenv("MAX_RUNS_PER_DAY", "30"))
+    MAX_RUNS_AT_ONCE = int(os.getenv("MAX_RUNS_AT_ONCE", "4"))
+    MAX_RUNS_PER_DAY_OVERALL = int(os.getenv("MAX_RUNS_PER_DAY_OVERALL", "500"))
+    """For all of them together, as anyone can create many accounts."""
 
 
 class TestConfig(Config):

@@ -2,17 +2,20 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import src.database  # noqa: F401  (registers every model)
 from src.config.env import Config
 from src.database.models.model_base import ModelBase
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-config.set_main_option("sqlalchemy.url", Config.DATABASE.POSTGRES_URI)
+# The format of the file gives a meaning to "%", which a password can have
+url = Config.DATABASE.DB_URL.render_as_string(hide_password=False)
+config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
 
 
 # Interpret the config file for Python logging.
@@ -60,6 +63,8 @@ def do_run_migrations(connection: Connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():
+        # Many instances can start at the same time, and only one can do it
+        connection.execute(text("SELECT pg_advisory_xact_lock(5150001)"))
         context.run_migrations()
 
 

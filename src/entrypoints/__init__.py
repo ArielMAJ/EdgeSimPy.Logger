@@ -1,9 +1,12 @@
 from fastapi.routing import APIRouter
 
-from src.entrypoints import log, monitoring
+from src.entrypoints import account, log, run, scenario, usage
 
 router = APIRouter()
-router.include_router(monitoring.router, tags=["Monitoring"])
 router.include_router(log.router, prefix="/log", tags=["Logging"])
+router.include_router(scenario.router, prefix="/scenarios", tags=["Scenarios"])
+router.include_router(run.router, prefix="/runs", tags=["Runs"])
+router.include_router(account.router, prefix="/accounts", tags=["Accounts"])
+router.include_router(usage.router, prefix="/usage", tags=["Usage"])
 
 __all__ = ["router"]
