@@ -3,13 +3,15 @@
 import asyncio
 import random
 from collections import Counter
+from urllib.parse import quote
 
 import pytest
-from sqlalchemy import NullPool, func, select
+from sqlalchemy import NullPool, delete, func, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from src.config.env import Config
 from src.database.models.account_model import AccountModel
+from src.database.models.limits_model import LimitsModel
 
 pytestmark = pytest.mark.anyio
 
@@ -27,7 +29,7 @@ def limits(monkeypatch):
     monkeypatch.setattr(Config, "MAX_SAVED_RUNS", 6)
     monkeypatch.setattr(Config, "MAX_RUNS_AT_ONCE", 2)
     monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY", 3)
-    monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY_OVERALL", 10**9)
+    monkeypatch.setattr(Config, "MAX_RUNS_PER_DAY_OVERALL", 10**6)
 
 
 async def flood(client, path, owner, json=None):
@@ -135,3 +137,100 @@ async def test_flood_of_new_accounts(client, monkeypatch):
     assert (await client.post("/accounts/me", headers=inside)).status_code == 204
     admin = {**owners[codes.index(403)], "X-OWNER-UNLIMITED": "true"}
     assert (await client.post("/accounts/me", headers=admin)).status_code == 204
+
+
+@pytest.fixture
+async def changed_limits(client, owner, forget_changes):
+    """An admin changes the limits, which until now were the ones of the environment."""
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    limits = (await client.get("/limits", headers=admin)).json()["limits"]
+    limits["max_scenarios"] = 2
+    response = await client.put("/limits", json=limits, headers=admin)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+async def forget_changes():
+    """These tests share the database, and a change is for everyone."""
+    engine = create_async_engine(Config.DATABASE.DB_URL, poolclass=NullPool)
+
+    async def forget():
+        async with engine.begin() as connection:
+            await connection.execute(delete(LimitsModel))
+
+    await forget()
+    yield
+    await forget()
+
+
+async def test_changes_apply_at_once(client, owner, changed_limits):
+    assert changed_limits["limits"]["max_scenarios"] == 2
+    assert changed_limits["defaults"]["max_scenarios"] == 5
+    assert str(changed_limits["changed_by"]) == owner["X-OWNER-ID"]
+    assert (await usage(client, owner))["scenarios"] == {"used": 0, "limit": 2}
+    assert await flood(client, "/scenarios", owner, {"name": "City"}) == {
+        201: 2,
+        403: AT_ONCE - 2,
+    }
+
+
+async def test_lower_limits_delete_nothing(client, owner, forget_changes):
+    for _ in range(4):
+        await new_scenario(client, owner)
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    limits = (await client.get("/limits", headers=admin)).json()["limits"]
+    limits["max_scenarios"] = 0
+    await client.put("/limits", json=limits, headers=admin)
+    assert (await usage(client, owner))["scenarios"] == {"used": 4, "limit": 0}
+    response = await client.post("/scenarios", json={"name": "City"}, headers=owner)
+    assert response.status_code == 403
+
+
+async def test_only_admins_see_and_change_limits(client, owner, forget_changes):
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    limits = (await client.get("/limits", headers=admin)).json()["limits"]
+    assert (await client.get("/limits", headers=owner)).status_code == 403
+    response = await client.put("/limits", json=limits, headers=owner)
+    assert response.status_code == 403
+    for wrong in ({**limits, "max_accounts": -1}, {"max_accounts": 5}):
+        response = await client.put("/limits", json=wrong, headers=admin)
+        assert response.status_code == 422
+
+
+async def test_one_person_can_have_more(client, owner):
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    email = f"jo\u00e3o{owner['X-OWNER-ID']}@example.com"
+    person = {**owner, "X-OWNER-EMAIL": quote(email)}
+    grant = {"email": f" {email.upper()} ", "max_scenarios": 7}
+    assert (await client.post("/grants", json=grant, headers=owner)).status_code == 403
+    for scenarios in (7, 8):
+        grant["max_scenarios"] = scenarios
+        saved = await client.post("/grants", json=grant, headers=admin)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["max_scenarios"] == scenarios
+    limits = await usage(client, person)
+    assert limits["scenarios"]["limit"] == 8
+    assert limits["saved_runs"]["limit"] == 6
+    assert await flood(client, "/scenarios", person, {"name": "City"}) == {
+        201: 8,
+        403: AT_ONCE - 8,
+    }
+
+    path = f"/grants/{saved.json()['id']}"
+    assert (await client.delete(path, headers=owner)).status_code == 403
+    assert (await client.delete(path, headers=admin)).status_code == 204
+    assert (await usage(client, person))["scenarios"] == {"used": 8, "limit": 5}
+
+
+async def test_invited_people_enter_a_full_system(client, owner, monkeypatch):
+    monkeypatch.setattr(Config, "MAX_ACCOUNTS", 0)
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    email = f"ana{owner['X-OWNER-ID']}@example.com"
+    person = {**owner, "X-OWNER-EMAIL": email}
+    assert (await client.post("/accounts/me", headers=person)).status_code == 403
+    await client.post("/grants", json={"email": email}, headers=admin)
+    known = {"X-OWNER-EMAIL": email}
+    assert (await client.get("/accounts", headers=known)).json() == {"full": False}
+    assert (await client.get("/accounts")).json() == {"full": True}
+    assert (await client.post("/accounts/me", headers=person)).status_code == 204
