@@ -1,20 +1,18 @@
-# FastAPI Backend Template
+# EdgeSimPy.Logger
 
-A FastAPI backend template for a kickstart on new projects.
+Keeps what belongs to each account: scenarios, runs and their results. Part of the [EdgeSimPy web system](https://github.com/ArielMAJ/EdgeSimPy.WEB.Sys).
 
-## Features
+The database only has **metadata**: names, counts, status, summaries and where the files are. The files themselves stay in the storage.
 
-- **FastAPI**: A modern, fast web framework for building APIs with Python.
-- **Swagger UI**: FastAPI automatically generates interactive API documentation.
-- **SQLAlchemy**: Database toolkit and ORM for SQL databases.
-- **Alembic**: Lightweight database migration tool for SQLAlchemy.
-- **Pytest**: Testing framework.
-- **Poetry**: Dependency management and packaging.
-- **Pre-commit**: Framework for managing and maintaining multi-language pre-commit hooks.
-- **Makefile**: Simplified commands for development tasks.
-- **Docker Compose**: Containerized development environment for Postgres database.
-- **.env**: Environment variables management.
-- **GitHub Actions**: CI/CD workflows for automated testing.
+| Endpoint | What it does |
+| --- | --- |
+| `/scenarios` | Scenarios of an account |
+| `/runs` | Runs of an account, their status and summary |
+| `POST /runs/{uuid}/claim` | Lets only one request start a run |
+
+Requests need the `API-KEY` header. What belongs to an account also needs `X-OWNER-ID`, which the BFF sets after checking who is logged in. Never expose this service to browsers.
+
+A run without news for `RUN_TIMEOUT_SECONDS` is shown as failed.
 
 ## Installation and Setup
 
