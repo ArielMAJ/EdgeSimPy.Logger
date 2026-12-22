@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import src.database  # noqa: F401  (registers every model)
 from src.config.env import Config
 from src.database.models.model_base import ModelBase
 

@@ -77,6 +77,9 @@ class Config:
 
     API_KEY: str = os.getenv("API_KEY")
 
+    RUN_TIMEOUT_SECONDS = int(os.getenv("RUN_TIMEOUT_SECONDS", "900"))
+    """Unfinished runs without news for this long are reported as failed."""
+
 
 class TestConfig(Config):
     """Test configuration."""
