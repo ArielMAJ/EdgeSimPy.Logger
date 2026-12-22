@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi_async_sqlalchemy import db
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from src.config.env import Config
 from src.database.models.run_model import RunModel
@@ -10,23 +10,26 @@ from src.exceptions.http_exceptions import (
     NotFoundException,
     RunAlreadyFinishedException,
     RunAlreadyStartedException,
+    RunInProgressException,
 )
 from src.schemas.run_schema import RunCreate, RunUpdate
+from src.services.quota_service import IN_PROGRESS, QuotaService
 from src.services.scenario_service import ScenarioService
+from src.utils.dependencies import Owner
 
-IN_PROGRESS = ("queued", "running")
 FINISHED = ("succeeded", "failed")
 
 
 class RunService:
     @staticmethod
-    async def create(owner_id: int, data: RunCreate) -> RunModel:
-        scenario = await ScenarioService.get(owner_id, data.scenario_uuid)
+    async def create(owner: Owner, data: RunCreate) -> RunModel:
+        await QuotaService.reserve_run(owner)
+        scenario = await ScenarioService.get(owner.id, data.scenario_uuid)
         uuid = uuid4()
-        folder = f"accounts/{owner_id}/runs/{uuid}"
+        folder = f"accounts/{owner.id}/runs/{uuid}"
         return await RunModel.new(
             uuid=uuid,
-            owner_id=owner_id,
+            owner_id=owner.id,
             scenario_name=scenario.name,
             trace_path=f"{folder}/trace.json.gz",
             metrics_path=f"{folder}/metrics.json.gz",
@@ -55,41 +58,61 @@ class RunService:
         return run
 
     @classmethod
-    async def claim(cls, owner_id: int, uuid: UUID) -> RunModel:
+    async def claim(cls, owner: Owner, uuid: UUID) -> RunModel:
         """Moves a run from created to queued. Only one caller can win."""
-        result = await db.session.execute(
-            update(RunModel)
-            .where(
-                RunModel.uuid == uuid,
-                RunModel.owner_id == owner_id,
-                RunModel.status == "created",
-            )
-            .values(status="queued", updated_at=datetime.utcnow())
-        )
-        run = await cls.get(owner_id, uuid)
-        if result.rowcount == 0:
+        await cls._fail_abandoned(owner.id)
+        run = await cls._get_locked(owner.id, uuid)
+        if run.status != "created":
             raise RunAlreadyStartedException()
-        return run
+        await QuotaService.reserve_start(owner, uuid)
+        return await cls._save(run, status="queued")
 
     @classmethod
     async def update(cls, owner_id: int, uuid: UUID, data: RunUpdate) -> RunModel:
-        run = await cls.get(owner_id, uuid)
+        await cls._fail_abandoned(owner_id)
+        run = await cls._get_locked(owner_id, uuid)
         if run.status in FINISHED:
             raise RunAlreadyFinishedException()
         changes = data.model_dump(exclude_none=True)
         now = datetime.utcnow()
         if data.status == "running":
-            changes["started_at"] = now
+            changes["started_at"] = run.started_at or now
         else:
             changes["finished_at"] = now
-        await run.update(**changes)
-        await db.session.flush()
-        await db.session.refresh(run)
-        return run
+        return await cls._save(run, **changes)
 
     @classmethod
     async def delete(cls, owner_id: int, uuid: UUID) -> None:
-        await (await cls.get(owner_id, uuid)).delete()
+        # A deleted run would go on in the simulator without counting for the limits
+        result = await db.session.execute(
+            delete(RunModel).where(
+                RunModel.uuid == uuid,
+                RunModel.owner_id == owner_id,
+                RunModel.status.not_in(IN_PROGRESS),
+            )
+        )
+        if result.rowcount == 0:
+            await cls.get(owner_id, uuid)
+            raise RunInProgressException()
+
+    @staticmethod
+    async def _get_locked(owner_id: int, uuid: UUID) -> RunModel:
+        """Nobody else can change it until this transaction ends."""
+        result = await db.session.execute(
+            select(RunModel).filter_by(uuid=uuid, owner_id=owner_id).with_for_update()
+        )
+        run = result.scalars().first()
+        if run is None:
+            raise NotFoundException(RunModel)
+        return run
+
+    @staticmethod
+    async def _save(run: RunModel, **changes) -> RunModel:
+        # Always a new date, as a silent run is given up on
+        await run.update(**changes, updated_at=datetime.utcnow())
+        await db.session.flush()
+        await db.session.refresh(run)
+        return run
 
     @staticmethod
     async def _fail_abandoned(owner_id: int) -> None:

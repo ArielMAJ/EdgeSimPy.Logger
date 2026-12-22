@@ -4,15 +4,15 @@ from fastapi import APIRouter, Query
 
 from src.schemas.run_schema import RunCreate, RunOut, RunUpdate
 from src.services.run_service import RunService
-from src.utils.dependencies import OwnerId
+from src.utils.dependencies import CurrentOwner, OwnerId
 
 router = APIRouter()
 
 
 @router.post("", response_model=RunOut, status_code=201)
-async def create_run(owner_id: OwnerId, data: RunCreate):
+async def create_run(owner: CurrentOwner, data: RunCreate):
     """Registers a run and decides where its result files will be stored."""
-    return await RunService.create(owner_id, data)
+    return await RunService.create(owner, data)
 
 
 @router.get("", response_model=list[RunOut])
@@ -32,9 +32,9 @@ async def get_run(owner_id: OwnerId, uuid: UUID):
 
 
 @router.post("/{uuid}/claim", response_model=RunOut)
-async def claim_run(owner_id: OwnerId, uuid: UUID):
-    """Marks a run as queued. Fails if it was already started."""
-    return await RunService.claim(owner_id, uuid)
+async def claim_run(owner: CurrentOwner, uuid: UUID):
+    """Marks a run as queued. Fails if it was already started or is over a limit."""
+    return await RunService.claim(owner, uuid)
 
 
 @router.patch("/{uuid}", response_model=RunOut)

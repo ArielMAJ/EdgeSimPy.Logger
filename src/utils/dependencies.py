@@ -1,4 +1,5 @@
 import secrets
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Header
@@ -28,3 +29,19 @@ def owner_id_dependency(owner_id: int = Header(alias="X-OWNER-ID")) -> int:
 
 
 OwnerId = Annotated[int, Depends(owner_id_dependency)]
+
+
+@dataclass(frozen=True)
+class Owner:
+    id: int
+    unlimited: bool
+    """Admins have no limits."""
+
+
+def current_owner_dependency(
+    owner_id: OwnerId, unlimited: bool = Header(False, alias="X-OWNER-UNLIMITED")
+) -> Owner:
+    return Owner(owner_id, unlimited)
+
+
+CurrentOwner = Annotated[Owner, Depends(current_owner_dependency)]

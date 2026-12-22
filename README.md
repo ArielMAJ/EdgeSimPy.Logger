@@ -14,6 +14,12 @@ Requests need the `API-KEY` header. What belongs to an account also needs `X-OWN
 
 A run without news for `RUN_TIMEOUT_SECONDS` is shown as failed.
 
+## Limits
+
+An account that is not an admin can have `MAX_SCENARIOS` scenarios and `MAX_SAVED_RUNS` runs, start `MAX_RUNS_PER_DAY` runs in 24 hours and have `MAX_RUNS_AT_ONCE` going. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
+
+Each request holds a lock in the database from the moment it counts until its line is saved. So a thousand requests at the same time are decided one by one, before any file is saved or simulation starts.
+
 ## Installation and Setup
 
 ### Prerequisites

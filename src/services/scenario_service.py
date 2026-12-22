@@ -6,16 +6,19 @@ from sqlalchemy import select
 from src.database.models.scenario_model import ScenarioModel
 from src.exceptions.http_exceptions import NotFoundException
 from src.schemas.scenario_schema import ScenarioCreate, ScenarioUpdate
+from src.services.quota_service import QuotaService
+from src.utils.dependencies import Owner
 
 
 class ScenarioService:
     @staticmethod
-    async def create(owner_id: int, data: ScenarioCreate) -> ScenarioModel:
+    async def create(owner: Owner, data: ScenarioCreate) -> ScenarioModel:
+        await QuotaService.reserve_scenario(owner)
         uuid = uuid4()
         return await ScenarioModel.new(
             uuid=uuid,
-            owner_id=owner_id,
-            file_path=f"accounts/{owner_id}/scenarios/{uuid}.json",
+            owner_id=owner.id,
+            file_path=f"accounts/{owner.id}/scenarios/{uuid}.json",
             **data.model_dump(),
         )
 

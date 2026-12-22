@@ -4,15 +4,15 @@ from fastapi import APIRouter, Query
 
 from src.schemas.scenario_schema import ScenarioCreate, ScenarioOut, ScenarioUpdate
 from src.services.scenario_service import ScenarioService
-from src.utils.dependencies import OwnerId
+from src.utils.dependencies import CurrentOwner, OwnerId
 
 router = APIRouter()
 
 
 @router.post("", response_model=ScenarioOut, status_code=201)
-async def create_scenario(owner_id: OwnerId, data: ScenarioCreate):
+async def create_scenario(owner: CurrentOwner, data: ScenarioCreate):
     """Registers a scenario and decides where its file will be stored."""
-    return await ScenarioService.create(owner_id, data)
+    return await ScenarioService.create(owner, data)
 
 
 @router.get("", response_model=list[ScenarioOut])

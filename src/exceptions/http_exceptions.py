@@ -33,3 +33,32 @@ class RunAlreadyFinishedException(HTTPException):
             status_code=status.HTTP_409_CONFLICT,
             detail="This run already finished",
         )
+
+
+class RunInProgressException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Wait for this run to finish before deleting it",
+        )
+
+
+class LimitReachedException(HTTPException):
+    def __init__(self, detail: str):
+        super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+class TooBusyException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests at the same time. Try again in a moment.",
+        )
+
+
+class AccountsFullException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This system has no more room for accounts",
+        )
