@@ -5,9 +5,10 @@ from sqlalchemy import JSON, UUID, BigInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.database.models.model_base import ModelBase
+from src.database.models.share_model import Shareable
 
 
-class ScenarioModel(ModelBase):
+class ScenarioModel(Shareable, ModelBase):
     """Metadata of a simulation input. The file itself lives in blob storage."""
 
     __tablename__ = "scenarios"

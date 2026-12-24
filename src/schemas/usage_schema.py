@@ -9,6 +9,7 @@ class Usage(BaseModel):
 
 class UsageOut(BaseModel):
     scenarios: Usage
+    algorithms: Usage
     saved_runs: Usage
     runs_at_once: Usage
 

@@ -5,7 +5,9 @@ from fastapi_async_sqlalchemy import db
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
+from src.config.env import Config
 from src.database.models.account_model import AccountModel
+from src.database.models.algorithm_model import AlgorithmModel
 from src.database.models.run_model import RunModel
 from src.database.models.run_start_model import RunStartModel
 from src.database.models.scenario_model import ScenarioModel
@@ -85,6 +87,18 @@ class QuotaService:
             )
 
     @classmethod
+    async def reserve_algorithm(cls, owner: Owner) -> None:
+        """Call in the same transaction that saves the algorithm."""
+        if owner.unlimited:
+            return
+        await cls._lock(f"account:{owner.id}")
+        if await cls._algorithms(owner.id) >= Config.MAX_ALGORITHMS:
+            raise LimitReachedException(
+                f"You can save up to {Config.MAX_ALGORITHMS} algorithms. "
+                "Delete one to make room."
+            )
+
+    @classmethod
     async def reserve_run(cls, owner: Owner) -> None:
         """Call in the same transaction that saves the run."""
         if owner.unlimited:
@@ -127,6 +141,7 @@ class QuotaService:
         limits = await LimitsService.of(owner)
         return UsageOut(
             scenarios=of(await cls._scenarios(owner.id), limits.max_scenarios),
+            algorithms=of(await cls._algorithms(owner.id), Config.MAX_ALGORITHMS),
             saved_runs=of(await cls._saved_runs(owner.id), limits.max_saved_runs),
             runs_at_once=of(await cls._running(owner.id), limits.max_runs_at_once),
         )
@@ -146,6 +161,10 @@ class QuotaService:
     @staticmethod
     async def _scenarios(owner_id: int) -> int:
         return await _count(ScenarioModel, ScenarioModel.owner_id == owner_id)
+
+    @staticmethod
+    async def _algorithms(owner_id: int) -> int:
+        return await _count(AlgorithmModel, AlgorithmModel.owner_id == owner_id)
 
     @staticmethod
     async def _saved_runs(owner_id: int) -> int:

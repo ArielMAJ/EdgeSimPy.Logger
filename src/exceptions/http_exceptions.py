@@ -43,6 +43,14 @@ class RunInProgressException(HTTPException):
         )
 
 
+class NewerVersionException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="There is a newer version of this algorithm. Open it again.",
+        )
+
+
 class LimitReachedException(HTTPException):
     def __init__(self, detail: str):
         super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)

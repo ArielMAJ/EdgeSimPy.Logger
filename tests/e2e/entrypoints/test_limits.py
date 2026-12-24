@@ -39,7 +39,7 @@ async def flood(client, path, owner, json=None):
 
 
 async def new_run(client, owner, scenario):
-    data = {"scenario_uuid": scenario, "algorithm": "smms"}
+    data = {"scenario_uuid": scenario, "algorithm": "ignis"}
     response = await client.post("/runs", json=data, headers=owner)
     assert response.status_code == 201, response.text
     return response.json()["uuid"]
@@ -65,7 +65,7 @@ async def test_flood_of_scenarios(client, owner):
 
 
 async def test_flood_of_runs(client, owner):
-    data = {"scenario_uuid": await new_scenario(client, owner), "algorithm": "smms"}
+    data = {"scenario_uuid": await new_scenario(client, owner), "algorithm": "ignis"}
     assert await flood(client, "/runs", owner, data) == {201: 6, 403: AT_ONCE - 6}
 
 
