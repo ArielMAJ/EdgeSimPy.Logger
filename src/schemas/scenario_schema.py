@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.schemas.sharing_schema import Seen
+
 
 class ScenarioCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -18,7 +20,7 @@ class ScenarioUpdate(BaseModel):
     counts: dict[str, int] | None = None
 
 
-class ScenarioOut(BaseModel):
+class ScenarioOut(Seen):
     model_config = ConfigDict(from_attributes=True)
 
     uuid: UUID

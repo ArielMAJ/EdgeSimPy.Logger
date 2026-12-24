@@ -10,10 +10,22 @@ The database only has **metadata**: names, counts, status, summaries and where t
 | `/people` | Search of the accounts, for admins |
 | `/runs` | Runs of an account, their status and summary |
 | `POST /runs/{uuid}/claim` | Lets only one request start a run |
+| `/algorithms` | Algorithms of an account. Their code is in `/algorithms/{uuid}/versions`, which never change |
+| `/{kind}/{uuid}/sharing` | Who can see an algorithm, a scenario or a run |
 
 Requests need the `API-KEY` header. What belongs to an account also needs `X-OWNER-ID`, which the BFF sets after checking who is logged in. Never expose this service to browsers.
 
 A run without news for `RUN_TIMEOUT_SECONDS` is shown as failed.
+
+## Who sees what
+
+Algorithms, scenarios and runs are private until their owner makes them public or shares them with some emails. `scope` says which ones to list: `mine`, `shared`, `public`, `available` (these three) or `everyone`, only for admins.
+
+- What someone can't see answers 404, as if it didn't exist.
+- Who can see something can use it in a run, but only its owner changes it. Admins see everything, and can only make it private again.
+- Sharing a run shares its results, not the code or the scenario behind it.
+- With `X-OWNER-EMAIL-PROVEN: false`, what was shared with that email stays closed.
+- A run keeps the name and the version of its algorithm, even if it is deleted later.
 
 ## Limits
 
