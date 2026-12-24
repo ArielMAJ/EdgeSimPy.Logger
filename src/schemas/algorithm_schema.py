@@ -1,0 +1,69 @@
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from src.schemas.sharing_schema import Seen
+
+MAX_CODE_LENGTH = 100_000
+"""The same as in the simulator"""
+
+
+def _without_nul(text: str) -> str:
+    # Postgres can't keep it
+    if "\0" in text:
+        raise ValueError("The code has a character that isn't text")
+    return text
+
+
+Code = Annotated[
+    str, Field(min_length=1, max_length=MAX_CODE_LENGTH), AfterValidator(_without_nul)
+]
+Name = Annotated[str, Field(min_length=1, max_length=120)]
+Description = Annotated[str, Field(max_length=2000)]
+Note = Annotated[str, Field(max_length=200)]
+
+
+class AlgorithmCreate(BaseModel):
+    name: Name
+    description: Description = ""
+    code: Code
+    note: Note = ""
+    based_on: str | None = Field(default=None, max_length=200)
+
+
+class AlgorithmUpdate(BaseModel):
+    name: Name | None = None
+    description: Description | None = None
+
+
+class VersionCreate(BaseModel):
+    code: Code
+    note: Note = ""
+    based_on_version: int
+    """The one that was open. If it isn't the last, someone would lose their changes"""
+
+
+class AlgorithmOut(Seen):
+    model_config = ConfigDict(from_attributes=True)
+
+    uuid: UUID
+    name: str
+    description: str
+    latest_version: int
+    based_on: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class VersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    number: int
+    note: str
+    created_at: datetime
+
+
+class VersionWithCodeOut(VersionOut):
+    code: str

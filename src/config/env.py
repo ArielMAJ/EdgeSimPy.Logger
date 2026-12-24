@@ -87,6 +87,11 @@ class Config:
     # What an account that is not an admin can use
     MAX_SCENARIOS = int(os.getenv("MAX_SCENARIOS", "5"))
     MAX_SAVED_RUNS = int(os.getenv("MAX_SAVED_RUNS", "10"))
+    MAX_ALGORITHMS = int(os.getenv("MAX_ALGORITHMS", "20"))
+    MAX_ALGORITHM_VERSIONS = int(os.getenv("MAX_ALGORITHM_VERSIONS", "200"))
+    """Of each algorithm. The code is in the database, unlike the big files."""
+    MAX_SHARES = int(os.getenv("MAX_SHARES", "50"))
+    """People that one thing can be shared with"""
     MAX_RUNS_AT_ONCE = int(os.getenv("MAX_RUNS_AT_ONCE", "2"))
     MAX_RUNS_PER_DAY_OVERALL = int(os.getenv("MAX_RUNS_PER_DAY_OVERALL", "100"))
     """For all of them together, as anyone can create many accounts."""

@@ -24,7 +24,7 @@ async def scenario(client, owner):
 async def run(client, owner, scenario):
     response = await client.post(
         "/runs",
-        json={"scenario_uuid": scenario["uuid"], "algorithm": "smms"},
+        json={"scenario_uuid": scenario["uuid"], "algorithm": "ignis"},
         headers=owner,
     )
     assert response.status_code == 201
@@ -54,7 +54,7 @@ async def test_accounts_are_isolated(client, scenario, run):
         assert (await client.delete(path, headers=other)).status_code == 404
     response = await client.post(
         "/runs",
-        json={"scenario_uuid": scenario["uuid"], "algorithm": "smms"},
+        json={"scenario_uuid": scenario["uuid"], "algorithm": "ignis"},
         headers=other,
     )
     assert response.status_code == 404
