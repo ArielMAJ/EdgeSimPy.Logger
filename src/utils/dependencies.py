@@ -44,7 +44,7 @@ class Owner:
     email: str = ""
     """To find what an admin gave them. Empty when the caller doesn't know it."""
     name: str = ""
-    proven_email: bool = True
+    proven_email: bool = False
     """False when they still have to show that the email is theirs."""
 
     @property
@@ -58,7 +58,7 @@ def current_owner_dependency(
     unlimited: bool = Header(False, alias="X-OWNER-UNLIMITED"),
     email: str = Header("", alias="X-OWNER-EMAIL"),
     name: str = Header("", alias="X-OWNER-NAME"),
-    proven_email: bool = Header(True, alias="X-OWNER-EMAIL-PROVEN"),
+    proven_email: bool = Header(False, alias="X-OWNER-EMAIL-PROVEN"),
 ) -> Owner:
     # Headers only take some characters, so the others come encoded
     return Owner(
