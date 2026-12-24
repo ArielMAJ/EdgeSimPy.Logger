@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "edge-sim-py-logger"
-version = "1.6.0"
+version = "1.6.1"
 description = "A microservice for storing, retrieving, and managing EdgeSimPy simulation logs and related metadata."
 authors = ["ArielMAJ <ariel.maj@hotmail.com>"]
 readme = "README.md"
@@ -8,12 +8,12 @@ license = "MIT"
 
 [tool.poetry.dependencies]
 python = "^3.12"
-fastapi = "^0.115.12"
-uvicorn = {extras = ["standard"], version = "^0.27.1"}
+fastapi = "^0.168.4"
+uvicorn = {extras = ["standard"], version = "^0.58.0"}
 loguru = "^0.7.2"
-alembic = "^1.13.2"
-sqlalchemy = {extras = ["asyncio"], version = "^2.0.31"}
-asyncpg = "^0.29.0"
+alembic = "^1.20"
+sqlalchemy = {extras = ["asyncio"], version = "~2.0.51"}
+asyncpg = "^0.32.0"
 fastapi-async-sqlalchemy = "^0.6.1"
 
 
