@@ -21,6 +21,7 @@ def someone(name: str, **headers) -> dict:
         "X-OWNER-ID": str(number),
         "X-OWNER-NAME": name,
         "X-OWNER-EMAIL": f"{name.lower()}{number}%40example.com",
+        "X-OWNER-EMAIL-PROVEN": "true",
         **headers,
     }
 
@@ -139,6 +140,9 @@ async def test_an_email_not_proven_opens_nothing(client, things, ana, bia):
     await share(client, "algorithms", things["algorithms"], ana, emails=[email_of(bia)])
     path = f"/algorithms/{things['algorithms']['uuid']}"
     not_proven = {**bia, "X-OWNER-EMAIL-PROVEN": "false"}
+    assert (await client.get(path, headers=not_proven)).status_code == 404
+    # Also when the caller forgets to say it
+    del not_proven["X-OWNER-EMAIL-PROVEN"]
     assert (await client.get(path, headers=not_proven)).status_code == 404
     assert (await client.get(path, headers=bia)).status_code == 200
 
