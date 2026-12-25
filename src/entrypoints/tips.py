@@ -2,8 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter
 from fastapi_async_sqlalchemy import db
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -14,7 +15,10 @@ router = APIRouter()
 
 MOST = 200
 """Far more than there are, so that nobody fills the database with them"""
-Tip = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,59}$")]
+
+
+class Tip(BaseModel):
+    tip: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,59}$")]
 
 
 @router.get("", response_model=list[str])
@@ -27,8 +31,8 @@ async def list_closed(owner_id: OwnerId):
     return result.scalars().all()
 
 
-@router.put("/{tip}", status_code=204)
-async def close(owner_id: OwnerId, tip: Tip) -> None:
+@router.post("", status_code=204)
+async def close(owner_id: OwnerId, closed: Tip) -> None:
     amount = await db.session.scalar(
         select(func.count())
         .select_from(closed_tips)
@@ -37,7 +41,7 @@ async def close(owner_id: OwnerId, tip: Tip) -> None:
     if amount < MOST:
         await db.session.execute(
             insert(closed_tips)
-            .values(owner_id=owner_id, tip=tip)
+            .values(owner_id=owner_id, tip=closed.tip)
             .on_conflict_do_nothing()
         )
 

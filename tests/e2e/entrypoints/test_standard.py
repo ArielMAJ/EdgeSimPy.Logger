@@ -109,7 +109,8 @@ async def test_only_admins_change_them(client, example, ana, admin):  # noqa: F8
     assert changed["standard_version"] == 2
     assert changed["paper"]["title"] == "Another"
     # It would come back alone, so it is hidden instead
-    assert (await client.delete(path, headers=admin)).status_code == 409
+    refused = await client.delete(path, headers=admin)
+    assert refused.status_code == 409
 
 
 async def test_a_hidden_one_is_only_for_admins(
@@ -158,19 +159,23 @@ async def test_news_arrive_without_replacing_what_an_admin_wrote(
 
 async def test_closed_tips_are_of_each_person(client, ana, bia):  # noqa: F811
     for tip in ("editor", "algorithms", "editor"):
-        done = await client.put(f"/closed-tips/{tip}", headers=ana)
+        done = await client.post("/closed-tips", json={"tip": tip}, headers=ana)
         assert done.status_code == 204
     assert (await client.get("/closed-tips", headers=ana)).json() == [
         "algorithms",
         "editor",
     ]
     assert (await client.get("/closed-tips", headers=bia)).json() == []
-    assert (await client.put("/closed-tips/A,b", headers=ana)).status_code == 422
+    for wrong in ("A,b", "", "a" * 61, "../limits"):
+        refused = await client.post("/closed-tips", json={"tip": wrong}, headers=ana)
+        assert refused.status_code == 422, wrong
     await client.delete("/closed-tips", headers=ana)
     assert (await client.get("/closed-tips", headers=ana)).json() == []
 
 
 async def test_nobody_fills_the_database_with_tips(client, ana):  # noqa: F811
     for number in range(205):
-        await client.put(f"/closed-tips/t{number}", headers=ana)
+        await client.post(
+            "/closed-tips", json={"tip": f"t{number}"}, headers=ana
+        )
     assert len((await client.get("/closed-tips", headers=ana)).json()) == 200
