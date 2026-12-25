@@ -14,6 +14,7 @@ from src.database.models.publication_model import (
 )
 from src.database.models.share_model import PUBLIC
 from src.exceptions.http_exceptions import NotFoundException
+from src.schemas.algorithm_schema import AlgorithmOut
 from src.schemas.publication_schema import (
     Decision,
     Paper,
@@ -33,6 +34,7 @@ class PublicationService:
         """
         Also to change the paper of one that is already public, which stays as it is
         until the answer. Asking again replaces what was waiting. Admins don't wait.
+        While it waits, who has its address can already open it.
         """
         algorithm = await AlgorithmService.own_locked(owner, uuid)
         await cls._forget_pending(algorithm)
@@ -44,6 +46,17 @@ class PublicationService:
         if owner.unlimited:
             await cls._approve(owner, algorithm, publication)
         return publication
+
+    @staticmethod
+    async def open(owner: Owner, uuid: UUID) -> AlgorithmOut:
+        """An algorithm, saying if it waits for an answer, and with the paper to come."""
+        algorithm = await SharingService.view(AlgorithmModel, owner, uuid)
+        out = AlgorithmOut.model_validate(algorithm)
+        pending = await PublicationModel.get(algorithm_id=algorithm.id, status=PENDING)
+        if pending is not None:
+            out.waiting = True
+            out.paper = out.paper or (pending.paper and Paper(**pending.paper))
+        return out
 
     @classmethod
     async def last(cls, owner: Owner, uuid: UUID) -> PublicationModel | None:

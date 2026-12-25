@@ -49,6 +49,16 @@ async def seen(client, algorithm, person):
     return await client.get(f"/algorithms/{algorithm['uuid']}", headers=person)
 
 
+async def listed(client, person):
+    found = set()
+    for scope in ("public", "available", "shared"):
+        response = await client.get(
+            "/algorithms", params={"scope": scope, "limit": 100}, headers=person
+        )
+        found |= {item["uuid"] for item in response.json()}
+    return found
+
+
 async def waiting(client, person):
     found, offset = [], 0
     while page := (
@@ -69,8 +79,14 @@ async def test_everyone_sees_it_after_an_admin_approves(
     assert refused.status_code == 409
     request = (await ask(client, algorithm, ana)).json()
     assert (request["status"], request["paper"]) == ("pending", PAPER)
-    assert (await seen(client, algorithm, bia)).status_code == 404
-    assert (await seen(client, algorithm, ana)).json()["paper"] is None
+    # Meanwhile it opens by its address, and isn't in the list of everyone
+    for person in (ana, bia):
+        opened = (await seen(client, algorithm, person)).json()
+        assert (opened["waiting"], opened["paper"]) == (True, PAPER)
+        assert opened["visibility"] == "private"
+    code = await client.get(f"/algorithms/{algorithm['uuid']}/versions/1", headers=bia)
+    assert code.status_code == 200
+    assert algorithm["uuid"] not in await listed(client, bia)
 
     [mine] = [r for r in await waiting(client, admin) if r["uuid"] == request["uuid"]]
     assert mine["algorithm_uuid"] == algorithm["uuid"]
@@ -79,6 +95,8 @@ async def test_everyone_sees_it_after_an_admin_approves(
     decided = (await decide(client, request, admin)).json()
     assert decided["status"] == "approved"
     public = (await seen(client, algorithm, bia)).json()
+    assert not public["waiting"]
+    assert algorithm["uuid"] in await listed(client, bia)
     assert (public["visibility"], public["paper"]) == ("public", PAPER)
     assert request["uuid"] not in [r["uuid"] for r in await waiting(client, admin)]
     # Twice is once
@@ -90,6 +108,7 @@ async def test_a_refusal_says_why_only_to_its_owner(
 ):
     request = (await ask(client, algorithm, ana)).json()
     await decide(client, request, admin, False, "The link doesn't open.")
+    assert (await seen(client, algorithm, bia)).status_code == 404
     path = f"/algorithms/{algorithm['uuid']}/publication"
     last = (await client.get(path, headers=ana)).json()
     assert (last["status"], last["reason"]) == ("refused", "The link doesn't open.")
@@ -98,6 +117,19 @@ async def test_a_refusal_says_why_only_to_its_owner(
     assert (await client.get(path, headers=bia)).status_code == 404
     # And can ask again
     assert (await ask(client, algorithm, ana)).json()["status"] == "pending"
+
+
+async def test_the_link_closes_when_the_request_is_cancelled(
+    client, algorithm, ana, bia  # noqa: F811
+):
+    await ask(client, algorithm, ana)
+    assert (await seen(client, algorithm, bia)).status_code == 200
+    path = f"/algorithms/{algorithm['uuid']}"
+    # Opening isn't changing, and doesn't tell with whom it was shared
+    assert (await client.patch(path, json={"name": "x"}, headers=bia)).status_code == 404
+    assert (await client.get(f"{path}/sharing", headers=bia)).status_code == 404
+    await client.delete(f"{path}/publication", headers=ana)
+    assert (await seen(client, algorithm, bia)).status_code == 404
 
 
 async def test_nobody_approves_what_changed_meanwhile(

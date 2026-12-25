@@ -87,9 +87,12 @@ class SharingService:
 
     @classmethod
     async def view(cls, model: type[Model], owner: Owner, uuid: UUID) -> Model:
-        """For anyone who can see it."""
+        """For anyone who can see it, also only by having its address."""
         scope = Scope.EVERYONE if owner.unlimited else Scope.AVAILABLE
-        item = await model.get(model.uuid == uuid, cls.in_scope(model, owner, scope))
+        item = await model.get(
+            model.uuid == uuid,
+            or_(cls.in_scope(model, owner, scope), model.opens_by_link()),
+        )
         if item is None:
             raise NotFoundException(model)
         return (await cls.seen_by(owner, [item]))[0]
