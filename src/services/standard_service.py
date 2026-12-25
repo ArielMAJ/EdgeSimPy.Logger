@@ -12,7 +12,8 @@ ONE_AT_A_TIME = 651
 class StandardService:
     """
     The algorithms that come with the system. Orch brings their code, and here they are
-    like the ones of people: with a link, a paper and versions, for admins to change.
+    like the ones of people: with a link, a paper and versions. Admins change what is said
+    about them, but new versions only come from where their code is.
     """
 
     @classmethod
@@ -24,13 +25,20 @@ class StandardService:
             if known is None:
                 await cls._add(algorithm)
             elif algorithm.version > known.latest_version == known.standard_version:
+                # It can start to come from another repository
+                await known.update(
+                    license=algorithm.license, source_url=algorithm.source_url
+                )
+                last = await AlgorithmVersionModel.get(
+                    algorithm_id=known.id, number=known.latest_version
+                )
+                # With another number, but nothing to see in it
+                if last.code == algorithm.code:
+                    continue
                 await cls._add_version(known, algorithm)
                 await known.update(
                     latest_version=algorithm.version,
                     standard_version=algorithm.version,
-                    # It can start to come from another repository
-                    license=algorithm.license,
-                    source_url=algorithm.source_url,
                 )
 
     @classmethod

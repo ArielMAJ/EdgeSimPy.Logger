@@ -10,6 +10,7 @@ from src.exceptions.http_exceptions import (
     NewerVersionException,
     NotFoundException,
     StandardAlgorithmException,
+    StandardVersionException,
 )
 from src.schemas.algorithm_schema import (
     AlgorithmCreate,
@@ -83,6 +84,8 @@ class AlgorithmService:
         cls, owner: Owner, uuid: UUID, data: VersionCreate
     ) -> AlgorithmModel:
         algorithm = await cls.own_locked(owner, uuid)
+        if algorithm.standard is not None:
+            raise StandardVersionException()
         if data.based_on_version != algorithm.latest_version:
             raise NewerVersionException()
         last = await AlgorithmVersionModel.get(
