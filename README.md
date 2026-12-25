@@ -11,6 +11,8 @@ The database only has **metadata**: names, counts, status, summaries and where t
 | `/runs` | Runs of an account, their status and summary |
 | `POST /runs/{uuid}/claim` | Lets only one request start a run |
 | `/algorithms` | Algorithms of an account. Their code is in `/algorithms/{uuid}/versions`, which never change |
+| `/algorithms/{uuid}/publication` | Asks an admin to show an algorithm to everyone, with its paper |
+| `/publications` | What is waiting for an admin, and the answers |
 | `/{kind}/{uuid}/sharing` | Who can see an algorithm, a scenario or a run |
 
 Requests need the `API-KEY` header. What belongs to an account also needs `X-OWNER-ID`, which the BFF sets after checking who is logged in. Never expose this service to browsers.

@@ -11,6 +11,8 @@ PRIVATE, PUBLIC = "private", "public"
 class Shareable:
     """What a person can show to others: algorithms, scenarios and runs."""
 
+    needs_approval = False
+
     visibility: Mapped[str] = mapped_column(
         String(20), nullable=False, default=PRIVATE, index=True
     )

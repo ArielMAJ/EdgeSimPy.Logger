@@ -51,6 +51,14 @@ class NewerVersionException(HTTPException):
         )
 
 
+class NeedsApprovalException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An admin has to approve it before everyone can see it.",
+        )
+
+
 class LimitReachedException(HTTPException):
     def __init__(self, detail: str):
         super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
