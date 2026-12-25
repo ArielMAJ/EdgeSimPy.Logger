@@ -59,6 +59,14 @@ class StandardAlgorithmException(HTTPException):
         )
 
 
+class StandardVersionException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="It comes with the system. Make a copy to change its code.",
+        )
+
+
 class NeedsApprovalException(HTTPException):
     def __init__(self):
         super().__init__(
