@@ -1,6 +1,6 @@
 from uuid import UUID as PyUUID
 
-from sqlalchemy import UUID, String, UniqueConstraint
+from sqlalchemy import UUID, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.database.models.model_base import ModelBase
@@ -12,6 +12,11 @@ class Shareable:
     """What a person can show to others: algorithms, scenarios and runs."""
 
     needs_approval = False
+
+    @classmethod
+    def opens_by_link(cls):
+        """The condition for who only has the address. It isn't listed for them."""
+        return false()
 
     visibility: Mapped[str] = mapped_column(
         String(20), nullable=False, default=PRIVATE, index=True
