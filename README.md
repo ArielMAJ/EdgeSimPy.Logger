@@ -35,9 +35,9 @@ Algorithms, scenarios and runs are private until their owner makes them public o
 
 ## Limits
 
-An account that is not an admin can have `MAX_SCENARIOS` scenarios and `MAX_SAVED_RUNS` runs, and have `MAX_RUNS_AT_ONCE` going. How many runs it can start depends on its credits, which [EdgeSimPy.Credits](https://github.com/ArielMAJ/EdgeSimPy.Credits) keeps. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
+An account that is not an admin can have `MAX_SCENARIOS` scenarios, `MAX_ALGORITHMS` algorithms and `MAX_SAVED_RUNS` runs, and have `MAX_RUNS_AT_ONCE` going. How many runs it can start depends on its credits, which [EdgeSimPy.Credits](https://github.com/ArielMAJ/EdgeSimPy.Credits) keeps. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
 
-The environment variables are the first values. Admins can change them at `/limits`, which applies to the next request and keeps who made each change.
+The environment variables are the first values. Admins can change them at `/limits`, which applies to the next request and keeps who made each change. At `/grants` they can give one person limits of their own. One that is empty there follows the limit of everyone, also when it changes.
 
 Each request holds a lock in the database from the moment it counts until its line is saved. So a thousand requests at the same time are decided one by one, before any file is saved or simulation starts.
 
