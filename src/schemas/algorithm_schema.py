@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from src.schemas.publication_schema import Paper
 from src.schemas.sharing_schema import Seen
 
 MAX_CODE_LENGTH = 100_000
@@ -53,6 +54,7 @@ class AlgorithmOut(Seen):
     description: str
     latest_version: int
     based_on: str | None
+    paper: Paper | None
     created_at: datetime
     updated_at: datetime
 

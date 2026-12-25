@@ -38,14 +38,14 @@ class AlgorithmService:
     async def update(
         cls, owner: Owner, uuid: UUID, data: AlgorithmUpdate
     ) -> AlgorithmModel:
-        algorithm = await cls._own_locked(owner, uuid)
+        algorithm = await cls.own_locked(owner, uuid)
         await algorithm.update(**data.model_dump(exclude_none=True))
         return await cls._saved(owner, algorithm)
 
     @classmethod
     async def delete(cls, owner: Owner, uuid: UUID) -> None:
         """With its versions. Runs that used it stay, with its name."""
-        await (await cls._own_locked(owner, uuid)).delete()
+        await (await cls.own_locked(owner, uuid)).delete()
         await SharingService.forget(uuid)
 
     @staticmethod
@@ -78,7 +78,7 @@ class AlgorithmService:
     async def save_version(
         cls, owner: Owner, uuid: UUID, data: VersionCreate
     ) -> AlgorithmModel:
-        algorithm = await cls._own_locked(owner, uuid)
+        algorithm = await cls.own_locked(owner, uuid)
         if data.based_on_version != algorithm.latest_version:
             raise NewerVersionException()
         last = await AlgorithmVersionModel.get(
@@ -101,7 +101,7 @@ class AlgorithmService:
         return await cls._saved(owner, algorithm)
 
     @staticmethod
-    async def _own_locked(owner: Owner, uuid: UUID) -> AlgorithmModel:
+    async def own_locked(owner: Owner, uuid: UUID) -> AlgorithmModel:
         """Two saves at the same time would give the same number to two versions."""
         result = await db.session.execute(
             select(AlgorithmModel)

@@ -6,7 +6,11 @@ from sqlalchemy import and_, delete, false, or_, select, true
 
 from src.database.models.account_model import AccountModel
 from src.database.models.share_model import PRIVATE, PUBLIC, ShareModel
-from src.exceptions.http_exceptions import AdminOnlyException, NotFoundException
+from src.exceptions.http_exceptions import (
+    AdminOnlyException,
+    NeedsApprovalException,
+    NotFoundException,
+)
 from src.schemas.sharing_schema import Scope, Sharing
 from src.utils.dependencies import Owner
 
@@ -115,11 +119,12 @@ class SharingService:
         return await cls._of(item)
 
     @classmethod
-    async def change(
-        cls, model, owner: Owner, uuid: UUID, sharing: Sharing
-    ) -> Sharing:
+    async def change(cls, model, owner: Owner, uuid: UUID, sharing: Sharing) -> Sharing:
         item = await cls.view(model, owner, uuid)
         if item.mine:
+            becomes_public = sharing.visibility == PUBLIC != item.visibility
+            if model.needs_approval and becomes_public and not owner.unlimited:
+                raise NeedsApprovalException()
             await item.update(visibility=sharing.visibility)
             await cls.forget(uuid)
             db.session.add_all(

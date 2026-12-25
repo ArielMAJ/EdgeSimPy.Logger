@@ -13,13 +13,16 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.database.models.model_base import ModelBase
+from src.database.models.publication_model import HasPaper
 from src.database.models.share_model import Shareable
 
 
-class AlgorithmModel(Shareable, ModelBase):
+class AlgorithmModel(Shareable, HasPaper, ModelBase):
     """The algorithm of a person. Its code is in its versions."""
 
     __tablename__ = "algorithms"
+    needs_approval = True
+    """To be shown to everyone"""
 
     uuid: Mapped[PyUUID] = mapped_column(
         UUID(), nullable=False, unique=True, index=True, default=uuid4

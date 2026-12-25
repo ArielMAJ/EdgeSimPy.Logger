@@ -12,8 +12,10 @@ from src.schemas.algorithm_schema import (
     VersionOut,
     VersionWithCodeOut,
 )
+from src.schemas.publication_schema import Paper, PublicationOut
 from src.schemas.sharing_schema import Scope
 from src.services.algorithm_service import AlgorithmService
+from src.services.publication_service import PublicationService
 from src.services.sharing_service import SharingService
 from src.utils.dependencies import CurrentOwner
 
@@ -78,3 +80,20 @@ async def save_version(owner: CurrentOwner, uuid: UUID, data: VersionCreate):
 @router.get("/{uuid}/versions/{number}", response_model=VersionWithCodeOut)
 async def get_version(owner: CurrentOwner, uuid: UUID, number: int):
     return (await AlgorithmService.version(owner, uuid, number))[1]
+
+
+@router.get("/{uuid}/publication", response_model=PublicationOut | None)
+async def get_publication(owner: CurrentOwner, uuid: UUID):
+    """The last time that its owner asked to make it public, and the answer."""
+    return await PublicationService.last(owner, uuid)
+
+
+@router.put("/{uuid}/publication", response_model=PublicationOut)
+async def ask_to_publish(owner: CurrentOwner, uuid: UUID, paper: Paper):
+    """Asks an admin to show it to everyone, with its paper."""
+    return await PublicationService.ask(owner, uuid, paper)
+
+
+@router.delete("/{uuid}/publication", status_code=204)
+async def give_up_publishing(owner: CurrentOwner, uuid: UUID) -> None:
+    await PublicationService.give_up(owner, uuid)

@@ -69,6 +69,19 @@ async def share(client, kind, thing, person, visibility="private", emails=()):
     )
 
 
+async def publish(client, kind, thing, person):
+    """The algorithms wait for an admin."""
+    if kind != "algorithms":
+        return await share(client, kind, thing, person, "public")
+    path = f"/algorithms/{thing['uuid']}/publication"
+    asked = (await client.put(path, json={}, headers=person)).json()
+    return await client.post(
+        f"/publications/{asked['uuid']}/decision",
+        json={"approved": True},
+        headers=someone("Judge", **{"X-OWNER-UNLIMITED": "true"}),
+    )
+
+
 async def uuids(client, kind, person, **params):
     response = await client.get(f"/{kind}", params=params, headers=person)
     return [item["uuid"] for item in response.json()]
@@ -112,7 +125,7 @@ async def test_public_is_for_everyone_until_an_admin_closes_it(
     client, things, kind, ana, bia, admin
 ):
     thing, path = things[kind], f"/{kind}/{things[kind]['uuid']}"
-    await share(client, kind, thing, ana, "public")
+    await publish(client, kind, thing, ana)
     assert (await client.get(path, headers=bia)).json()["visibility"] == "public"
     assert thing["uuid"] in await uuids(client, kind, bia, scope="public", limit=100)
 
@@ -188,7 +201,7 @@ async def test_simultaneous_saves_do_not_lose_changes(client, things, ana):
 
 async def test_only_the_owner_saves_versions(client, things, ana, bia, admin):
     algorithm = things["algorithms"]
-    await share(client, "algorithms", algorithm, ana, "public")
+    await publish(client, "algorithms", algorithm, ana)
     for person in (bia, admin):
         assert (await save(client, person, algorithm, "x", 1)).status_code == 404
         renamed = await client.patch(
@@ -238,7 +251,7 @@ async def test_others_run_what_they_can_see(client, things, ana, bia):
     assert (await client.post("/runs", json=body, headers=bia)).status_code == 404
     await share(client, "scenarios", things["scenarios"], ana, emails=[email_of(bia)])
     assert (await client.post("/runs", json=body, headers=bia)).status_code == 404
-    await share(client, "algorithms", things["algorithms"], ana, "public")
+    await publish(client, "algorithms", things["algorithms"], ana)
     run = await client.post("/runs", json=body, headers=bia)
     assert run.status_code == 201
 
