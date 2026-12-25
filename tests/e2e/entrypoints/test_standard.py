@@ -71,6 +71,17 @@ async def test_they_say_the_license_of_the_code_of_others(client, example, ana):
     one = await find(client, example, ana)
     assert (one["license"], one["source_url"]) == ("GPL-3.0", source)
 
+    # The simulator had this one before
+    moved = {**example, "id": f"{example['id']}m"}
+    await keep(client, moved)
+    assert (await find(client, moved, ana))["license"] is None
+    await keep(
+        client, {**moved, "version": 3, "license": "GPL-3.0", "source_url": source}
+    )
+    one = await find(client, moved, ana)
+    assert (one["license"], one["source_url"]) == ("GPL-3.0", source)
+    assert one["standard_version"] == 3
+
     for wrong in ("javascript:alert(1)", "http://example.com", 'https://a.b/"x'):
         body = [{**example, "source_url": wrong}]
         response = await client.put("/algorithms/standard", json=body)
