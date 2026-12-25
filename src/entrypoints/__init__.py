@@ -10,6 +10,7 @@ from src.entrypoints import (
     publication,
     run,
     scenario,
+    tips,
     usage,
 )
 
@@ -23,6 +24,7 @@ router.include_router(grants.router, prefix="/grants", tags=["Limits"])
 router.include_router(limits.router, prefix="/limits", tags=["Limits"])
 router.include_router(people.router, prefix="/people", tags=["Accounts"])
 router.include_router(publication.router, prefix="/publications", tags=["Algorithms"])
+router.include_router(tips.router, prefix="/closed-tips", tags=["Accounts"])
 router.include_router(usage.router, prefix="/usage", tags=["Usage"])
 
 __all__ = ["router"]

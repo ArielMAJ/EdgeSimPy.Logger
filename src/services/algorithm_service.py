@@ -9,6 +9,7 @@ from src.exceptions.http_exceptions import (
     LimitReachedException,
     NewerVersionException,
     NotFoundException,
+    StandardAlgorithmException,
 )
 from src.schemas.algorithm_schema import (
     AlgorithmCreate,
@@ -45,7 +46,10 @@ class AlgorithmService:
     @classmethod
     async def delete(cls, owner: Owner, uuid: UUID) -> None:
         """With its versions. Runs that used it stay, with its name."""
-        await (await cls.own_locked(owner, uuid)).delete()
+        algorithm = await cls.own_locked(owner, uuid)
+        if algorithm.standard is not None:
+            raise StandardAlgorithmException()
+        await algorithm.delete()
         await SharingService.forget(uuid)
 
     @staticmethod
@@ -104,12 +108,10 @@ class AlgorithmService:
     async def own_locked(owner: Owner, uuid: UUID) -> AlgorithmModel:
         """Two saves at the same time would give the same number to two versions."""
         result = await db.session.execute(
-            select(AlgorithmModel)
-            .filter_by(uuid=uuid, owner_id=owner.id)
-            .with_for_update()
+            select(AlgorithmModel).filter_by(uuid=uuid).with_for_update()
         )
         algorithm = result.scalars().first()
-        if algorithm is None:
+        if algorithm is None or not algorithm.is_changed_by(owner):
             raise NotFoundException(AlgorithmModel)
         return algorithm
 

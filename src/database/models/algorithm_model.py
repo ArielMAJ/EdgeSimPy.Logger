@@ -47,6 +47,16 @@ class AlgorithmModel(Shareable, HasPaper, ModelBase):
     latest_version: Mapped[int] = mapped_column(Integer(), nullable=False, default=1)
     based_on: Mapped[str] = mapped_column(String(200), nullable=True)
     """What it was copied from, such as "Ignis" """
+    standard: Mapped[str] = mapped_column(String(40), nullable=True, unique=True)
+    """The name in the simulator of one that comes with the system. It is of nobody, and
+    only admins change it"""
+    standard_version: Mapped[int] = mapped_column(Integer(), nullable=True)
+    """The last one that came from the simulator. A higher one was made by an admin"""
+
+    def is_changed_by(self, owner) -> bool:
+        if self.standard is not None:
+            return owner.unlimited
+        return super().is_changed_by(owner)
 
 
 class AlgorithmVersionModel(ModelBase):
