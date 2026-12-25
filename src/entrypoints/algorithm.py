@@ -8,6 +8,7 @@ from src.schemas.algorithm_schema import (
     AlgorithmCreate,
     AlgorithmOut,
     AlgorithmUpdate,
+    StandardAlgorithm,
     VersionCreate,
     VersionOut,
     VersionWithCodeOut,
@@ -16,6 +17,7 @@ from src.schemas.publication_schema import Paper, PublicationOut
 from src.schemas.sharing_schema import Scope
 from src.services.algorithm_service import AlgorithmService
 from src.services.publication_service import PublicationService
+from src.services.standard_service import StandardService
 from src.services.sharing_service import SharingService
 from src.utils.dependencies import CurrentOwner
 
@@ -47,6 +49,12 @@ async def list_algorithms(
         limit,
         offset,
     )
+
+
+@router.put("/standard", status_code=204)
+async def keep_standard(algorithms: list[StandardAlgorithm]) -> None:
+    """The ones that come with the system, whenever the simulator has news."""
+    await StandardService.keep(algorithms)
 
 
 @router.get("/{uuid}", response_model=AlgorithmOut)

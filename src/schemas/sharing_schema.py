@@ -15,6 +15,8 @@ class Scope(StrEnum):
     PUBLIC = "public"
     AVAILABLE = "available"
     """Everything this person can use: the three above"""
+    STANDARD = "standard"
+    """The ones that come with the system"""
     EVERYONE = "everyone"
     """Only for admins"""
 

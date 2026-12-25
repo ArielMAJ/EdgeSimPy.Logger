@@ -57,8 +57,22 @@ class AlgorithmOut(Seen):
     paper: Paper | None
     waiting: bool = False
     """For an admin to show it to everyone. Until then it opens by its address"""
+    standard: str | None = None
+    """The name in the simulator of one that comes with the system"""
+    standard_version: int | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class StandardAlgorithm(BaseModel):
+    """One that comes with the system, as the simulator describes it."""
+
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+    name: Name
+    description: Description = ""
+    paper: Paper | None = None
+    version: int = Field(ge=1)
+    code: Code
 
 
 class VersionOut(BaseModel):

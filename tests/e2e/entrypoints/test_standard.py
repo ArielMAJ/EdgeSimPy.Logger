@@ -1,0 +1,153 @@
+"""The algorithms that come with the system, and the tips that each person closed."""
+
+import asyncio
+from uuid import uuid4
+
+import pytest
+
+from tests.e2e.entrypoints.test_sharing import (  # noqa: F401
+    admin,
+    ana,
+    bia,
+    someone,
+)
+
+pytestmark = pytest.mark.anyio
+
+PAPER = {
+    "title": "The closest",
+    "authors": "Ana Souza",
+    "url": "https://doi.org/10.1/2",
+}
+
+
+@pytest.fixture
+def example():
+    """Another in each test, as they stay in the database."""
+    return {
+        "id": f"t{uuid4().hex[:12]}",
+        "name": "Closest",
+        "description": "The closest server.",
+        "paper": PAPER,
+        "version": 2,
+        "code": "def algorithm(parameters): ...",
+    }
+
+
+async def keep(client, *examples):
+    response = await client.put("/algorithms/standard", json=list(examples))
+    assert response.status_code == 204
+
+
+async def find(client, example, person, scope="standard"):
+    response = await client.get(
+        "/algorithms", params={"scope": scope, "limit": 100}, headers=person
+    )
+    found = [it for it in response.json() if it["standard"] == example["id"]]
+    return found[0] if found else None
+
+
+async def test_they_are_of_nobody_and_open_for_everyone(
+    client, example, ana, bia
+):  # noqa: F811
+    await keep(client, example)
+    one = await find(client, example, ana)
+    assert one["mine"] is False and one["owner_name"] == ""
+    assert one["visibility"] == "public" and one["latest_version"] == 2
+    assert one["paper"] == {**PAPER, "abstract": ""}
+    # With their own list, they aren't among the ones that people saved
+    assert await find(client, example, ana, "available") is None
+    assert await find(client, example, ana, "mine") is None
+
+    path = f"/algorithms/{one['uuid']}"
+    assert (await client.get(path, headers=bia)).status_code == 200
+    code = await client.get(f"{path}/versions/2", headers=bia)
+    assert code.json()["code"] == example["code"]
+
+
+async def test_only_admins_change_them(client, example, ana, admin):  # noqa: F811
+    await keep(client, example)
+    path = f"/algorithms/{(await find(client, example, ana))['uuid']}"
+    changes = [
+        ("PATCH", path, {"name": "Mine now"}),
+        ("POST", f"{path}/versions", {"code": "x = 1", "based_on_version": 2}),
+        ("PUT", f"{path}/sharing", {"visibility": "private"}),
+        ("PUT", f"{path}/publication", {"title": "Another"}),
+        ("DELETE", path, None),
+    ]
+    for method, address, data in changes:
+        refused = await client.request(method, address, json=data, headers=ana)
+        assert refused.status_code == 404, (method, address)
+    for method, address, data in changes[:2] + changes[3:4]:
+        done = await client.request(method, address, json=data, headers=admin)
+        assert done.status_code in (200, 201), (method, address)
+    changed = await find(client, example, ana)
+    assert changed["name"] == "Mine now" and changed["latest_version"] == 3
+    assert changed["standard_version"] == 2
+    assert changed["paper"]["title"] == "Another"
+    # It would come back alone, so it is hidden instead
+    assert (await client.delete(path, headers=admin)).status_code == 409
+
+
+async def test_a_hidden_one_is_only_for_admins(
+    client, example, ana, admin
+):  # noqa: F811
+    await keep(client, example)
+    path = f"/algorithms/{(await find(client, example, ana))['uuid']}"
+    for visibility, status in (("private", 404), ("public", 200)):
+        done = await client.put(
+            f"{path}/sharing", json={"visibility": visibility}, headers=admin
+        )
+        assert done.status_code == 200
+        await keep(client, example)
+        assert (await client.get(path, headers=ana)).status_code == status
+        assert bool(await find(client, example, ana)) is (status == 200)
+        assert await find(client, example, admin)
+        # Who has no login, as chats that ask for the preview of a link
+        nobody = {"X-OWNER-ID": "0"}
+        assert (await client.get(path, headers=nobody)).status_code == status
+
+
+async def test_news_arrive_without_replacing_what_an_admin_wrote(
+    client, example, ana, admin  # noqa: F811
+):
+    # Many instances find out together
+    await asyncio.gather(*(keep(client, example) for _ in range(5)))
+    await client.patch(
+        f"/algorithms/{(await find(client, example, ana))['uuid']}",
+        json={"description": "By an admin"},
+        headers=admin,
+    )
+    await keep(client, {**example, "version": 3, "code": "new = 1", "name": "Other"})
+    # An older simulator that is still running
+    await keep(client, example)
+    one = await find(client, example, ana)
+    assert (one["latest_version"], one["standard_version"]) == (3, 3)
+    assert (one["name"], one["description"]) == ("Closest", "By an admin")
+
+    path = f"/algorithms/{one['uuid']}/versions"
+    await client.post(
+        path, json={"code": "admin = 1", "based_on_version": 3}, headers=admin
+    )
+    await keep(client, {**example, "version": 9, "code": "newer = 1"})
+    assert (await find(client, example, ana))["latest_version"] == 4
+
+
+async def test_closed_tips_are_of_each_person(client, ana, bia):  # noqa: F811
+    for tip in ("editor", "algorithms", "editor"):
+        done = await client.put(f"/closed-tips/{tip}", headers=ana)
+        assert done.status_code == 204
+    assert (await client.get("/closed-tips", headers=ana)).json() == [
+        "algorithms",
+        "editor",
+    ]
+    assert (await client.get("/closed-tips", headers=bia)).json() == []
+    assert (await client.put("/closed-tips/A,b", headers=ana)).status_code == 422
+    await client.delete("/closed-tips", headers=ana)
+    assert (await client.get("/closed-tips", headers=ana)).json() == []
+
+
+async def test_nobody_fills_the_database_with_tips(client, ana):  # noqa: F811
+    for number in range(205):
+        await client.put(f"/closed-tips/t{number}", headers=ana)
+    assert len((await client.get("/closed-tips", headers=ana)).json()) == 200
