@@ -48,10 +48,14 @@ class AlgorithmModel(Shareable, HasPaper, ModelBase):
     based_on: Mapped[str] = mapped_column(String(200), nullable=True)
     """What it was copied from, such as "Ignis" """
     standard: Mapped[str] = mapped_column(String(40), nullable=True, unique=True)
-    """The name in the simulator of one that comes with the system. It is of nobody, and
-    only admins change it"""
+    """The id of one that comes with the system. It is of nobody, and only admins change
+    it"""
     standard_version: Mapped[int] = mapped_column(Integer(), nullable=True)
-    """The last one that came from the simulator. A higher one was made by an admin"""
+    """The last one that came with the system. A higher one was made by an admin"""
+    license: Mapped[str] = mapped_column(String(40), nullable=True)
+    """Of one adapted from the code of others, also after an admin changes it"""
+    source_url: Mapped[str] = mapped_column(String(300), nullable=True)
+    """Where that code is. Empty when the simulator itself has it"""
 
     def is_changed_by(self, owner) -> bool:
         if self.standard is not None:

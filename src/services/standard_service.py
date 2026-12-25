@@ -11,8 +11,8 @@ ONE_AT_A_TIME = 651
 
 class StandardService:
     """
-    The algorithms that come with the system. The simulator has their code, and here they
-    are like the ones of people: with a link, a paper and versions, for admins to change.
+    The algorithms that come with the system. Orch brings their code, and here they are
+    like the ones of people: with a link, a paper and versions, for admins to change.
     """
 
     @classmethod
@@ -41,6 +41,8 @@ class StandardService:
             standard=algorithm.id,
             standard_version=algorithm.version,
             latest_version=algorithm.version,
+            license=algorithm.license,
+            source_url=algorithm.source_url,
             **{f"paper_{name}": value for name, value in paper.items()},
         )
         await cls._add_version(added, algorithm)
