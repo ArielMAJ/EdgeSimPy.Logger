@@ -17,5 +17,6 @@ class GrantModel(ModelBase):
     )
     # Empty ones are the same as for everyone
     max_scenarios: Mapped[int] = mapped_column(Integer(), nullable=True)
+    max_algorithms: Mapped[int] = mapped_column(Integer(), nullable=True)
     max_saved_runs: Mapped[int] = mapped_column(Integer(), nullable=True)
     max_runs_at_once: Mapped[int] = mapped_column(Integer(), nullable=True)

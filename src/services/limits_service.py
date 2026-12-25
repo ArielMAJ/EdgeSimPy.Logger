@@ -4,7 +4,7 @@ from sqlalchemy import select
 from src.config.env import Config
 from src.database.models.grant_model import GrantModel
 from src.database.models.limits_model import LimitsModel
-from src.schemas.limits_schema import Limits
+from src.schemas.limits_schema import Limits, LimitsChange
 from src.utils.dependencies import Owner
 
 
@@ -17,19 +17,19 @@ class LimitsService:
     @classmethod
     async def current(cls) -> Limits:
         changed = await cls.last_change()
-        return Limits.model_validate(changed) if changed else cls.defaults()
+        return cls.defaults().model_copy(update=cls._filled(changed))
 
     @classmethod
     async def of(cls, owner: Owner) -> Limits:
         """The ones for everyone, except what an admin gave to this person."""
         limits = await cls.current()
         grant = await cls.grant_of(owner)
-        own = {
-            name: getattr(grant, name)
-            for name in Limits.model_fields
-            if getattr(grant, name, None) is not None
-        }
-        return limits.model_copy(update=own)
+        return limits.model_copy(update=cls._filled(grant))
+
+    @staticmethod
+    def _filled(line: LimitsModel | GrantModel | None) -> dict[str, int]:
+        values = {name: getattr(line, name, None) for name in Limits.model_fields}
+        return {name: value for name, value in values.items() if value is not None}
 
     @staticmethod
     async def grant_of(owner: Owner) -> GrantModel | None:
@@ -42,9 +42,13 @@ class LimitsService:
         )
         return result.scalars().first()
 
-    @staticmethod
-    async def change(admin_id: int, limits: Limits) -> None:
-        await LimitsModel.new(changed_by=admin_id, **limits.model_dump())
+    @classmethod
+    async def change(cls, admin_id: int, limits: LimitsChange) -> None:
+        values = {
+            **(await cls.current()).model_dump(),
+            **limits.model_dump(exclude_none=True),
+        }
+        await LimitsModel.new(changed_by=admin_id, **values)
 
     @staticmethod
     def defaults() -> Limits:

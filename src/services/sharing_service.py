@@ -43,6 +43,12 @@ class SharingService:
             if not owner.unlimited:
                 raise AdminOnlyException()
             return true()
+        if scope is Scope.STANDARD:
+            if not hasattr(model, "standard"):
+                return false()
+            # Admins also see the ones they hid
+            seen = true() if owner.unlimited else public
+            return and_(model.standard.is_not(None), seen)
         return {
             Scope.MINE: mine,
             Scope.SHARED: shared,
@@ -64,6 +70,9 @@ class SharingService:
     ) -> list[Model]:
         """The newest first, with the text in one of the columns or in the owner."""
         query = select(model).where(cls.in_scope(model, owner, scope))
+        if scope is Scope.AVAILABLE and hasattr(model, "standard"):
+            # The ones that come with the system have their own list
+            query = query.where(model.standard.is_(None))
         if filters:
             query = query.filter_by(**filters)
         if text := search.strip():
@@ -109,7 +118,7 @@ class SharingService:
             )
             emails = dict(result.tuples().all())
         for item in items:
-            item.mine = item.owner_id == owner.id
+            item.mine = item.is_changed_by(owner)
             item.owner_email = emails.get(item.owner_id)
         return items
 

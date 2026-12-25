@@ -236,3 +236,62 @@ async def test_invited_people_enter_a_full_system(client, owner, monkeypatch):
     assert (await client.get("/accounts", headers=known)).json() == {"full": False}
     assert (await client.get("/accounts")).json() == {"full": True}
     assert (await client.post("/accounts/me", headers=person)).status_code == 204
+
+
+ALGORITHM = {"name": "Mine", "code": "def algorithm(parameters):\n    pass\n"}
+
+
+async def test_the_limit_of_algorithms_of_everyone(client, owner, forget_changes):
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    limits = (await client.get("/limits", headers=admin)).json()["limits"]
+    limits["max_algorithms"] = 2
+    await client.put("/limits", json=limits, headers=admin)
+    assert await flood(client, "/algorithms", owner, ALGORITHM) == {
+        201: 2,
+        403: AT_ONCE - 2,
+    }
+    assert (await usage(client, owner))["algorithms"] == {"used": 2, "limit": 2}
+
+    # Who doesn't know this limit yet doesn't change it
+    del limits["max_algorithms"]
+    changed = await client.put("/limits", json=limits, headers=admin)
+    assert changed.json()["limits"]["max_algorithms"] == 2
+
+
+async def test_an_own_limit_goes_back_to_the_one_of_everyone(
+    client, owner, forget_changes
+):
+    email = f"own-{owner['X-OWNER-ID']}@example.com"
+    person = {**owner, "X-OWNER-EMAIL": quote(email)}
+    admin = {**owner, "X-OWNER-UNLIMITED": "true"}
+    limits = (await client.get("/limits", headers=admin)).json()["limits"]
+
+    async def limits_now():
+        now = await usage(client, person)
+        return now["algorithms"]["limit"], now["scenarios"]["limit"]
+
+    async def give(**own):
+        saved = await client.post(
+            "/grants", json={"email": email, **own}, headers=admin
+        )
+        assert saved.status_code == 200, saved.text
+        return saved.json()
+
+    async def change_for_everyone(algorithms):
+        data = {**limits, "max_algorithms": algorithms}
+        await client.put("/limits", json=data, headers=admin)
+
+    await change_for_everyone(4)
+    await give(max_algorithms=9, max_scenarios=8)
+    assert await limits_now() == (9, 8)
+    await change_for_everyone(3)
+    assert await limits_now() == (9, 8)
+
+    grant = await give(max_scenarios=8)
+    assert grant["max_algorithms"] is None
+    assert await limits_now() == (3, 8)
+    await change_for_everyone(6)
+    assert await limits_now() == (6, 8)
+
+    await client.delete(f"/grants/{grant['id']}", headers=admin)
+    assert await limits_now() == (6, 5)

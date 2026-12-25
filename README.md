@@ -13,6 +13,8 @@ The database only has **metadata**: names, counts, status, summaries and where t
 | `/algorithms` | Algorithms of an account. Their code is in `/algorithms/{uuid}/versions`, which never change |
 | `/algorithms/{uuid}/publication` | Asks an admin to show an algorithm to everyone, with its paper |
 | `/publications` | What is waiting for an admin, and the answers |
+| `/algorithms/standard` | The ones that come with the system, which the simulator describes. They are of nobody, and only admins change or hide them |
+| `/closed-tips` | The tips of the app that each person already closed |
 | `/{kind}/{uuid}/sharing` | Who can see an algorithm, a scenario or a run |
 
 Requests need the `API-KEY` header. What belongs to an account also needs `X-OWNER-ID`, which the BFF sets after checking who is logged in. Never expose this service to browsers.
@@ -33,9 +35,9 @@ Algorithms, scenarios and runs are private until their owner makes them public o
 
 ## Limits
 
-An account that is not an admin can have `MAX_SCENARIOS` scenarios and `MAX_SAVED_RUNS` runs, and have `MAX_RUNS_AT_ONCE` going. How many runs it can start depends on its credits, which [EdgeSimPy.Credits](https://github.com/ArielMAJ/EdgeSimPy.Credits) keeps. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
+An account that is not an admin can have `MAX_SCENARIOS` scenarios, `MAX_ALGORITHMS` algorithms and `MAX_SAVED_RUNS` runs, and have `MAX_RUNS_AT_ONCE` going. How many runs it can start depends on its credits, which [EdgeSimPy.Credits](https://github.com/ArielMAJ/EdgeSimPy.Credits) keeps. `MAX_RUNS_PER_DAY_OVERALL` is for all accounts together, and `MAX_ACCOUNTS` is how many can use the system.
 
-The environment variables are the first values. Admins can change them at `/limits`, which applies to the next request and keeps who made each change.
+The environment variables are the first values. Admins can change them at `/limits`, which applies to the next request and keeps who made each change. At `/grants` they can give one person limits of their own. One that is empty there follows the limit of everyone, also when it changes.
 
 Each request holds a lock in the database from the moment it counts until its line is saved. So a thousand requests at the same time are decided one by one, before any file is saved or simulation starts.
 
@@ -61,8 +63,8 @@ These steps assume you have `make` installed. If you don't have it, copy and run
 1. **Clone the Repository**
 
    ```bash
-   git clone https://github.com/ArielMAJ/FastAPI-backend-template.git
-   cd FastAPI-backend-template
+   git clone https://github.com/ArielMAJ/ARTA.SSO.git
+   cd ARTA.SSO
    ```
 
 2. **Set Up Environment Variables**

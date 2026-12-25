@@ -5,7 +5,6 @@ from fastapi_async_sqlalchemy import db
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
-from src.config.env import Config
 from src.database.models.account_model import AccountModel
 from src.database.models.algorithm_model import AlgorithmModel
 from src.database.models.run_model import RunModel
@@ -92,9 +91,10 @@ class QuotaService:
         if owner.unlimited:
             return
         await cls._lock(f"account:{owner.id}")
-        if await cls._algorithms(owner.id) >= Config.MAX_ALGORITHMS:
+        limits = await LimitsService.of(owner)
+        if await cls._algorithms(owner.id) >= limits.max_algorithms:
             raise LimitReachedException(
-                f"You can save up to {Config.MAX_ALGORITHMS} algorithms. "
+                f"You can save up to {limits.max_algorithms} algorithms. "
                 "Delete one to make room."
             )
 
@@ -141,7 +141,7 @@ class QuotaService:
         limits = await LimitsService.of(owner)
         return UsageOut(
             scenarios=of(await cls._scenarios(owner.id), limits.max_scenarios),
-            algorithms=of(await cls._algorithms(owner.id), Config.MAX_ALGORITHMS),
+            algorithms=of(await cls._algorithms(owner.id), limits.max_algorithms),
             saved_runs=of(await cls._saved_runs(owner.id), limits.max_saved_runs),
             runs_at_once=of(await cls._running(owner.id), limits.max_runs_at_once),
         )

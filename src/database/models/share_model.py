@@ -6,6 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from src.database.models.model_base import ModelBase
 
 PRIVATE, PUBLIC = "private", "public"
+NOBODY = -1
+"""The owner of what comes with the system"""
 
 
 class Shareable:
@@ -17,6 +19,9 @@ class Shareable:
     def opens_by_link(cls):
         """The condition for who only has the address. It isn't listed for them."""
         return false()
+
+    def is_changed_by(self, owner) -> bool:
+        return self.owner_id == owner.id
 
     visibility: Mapped[str] = mapped_column(
         String(20), nullable=False, default=PRIVATE, index=True

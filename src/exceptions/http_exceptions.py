@@ -51,6 +51,14 @@ class NewerVersionException(HTTPException):
         )
 
 
+class StandardAlgorithmException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="It comes with the system. Make it private to hide it.",
+        )
+
+
 class NeedsApprovalException(HTTPException):
     def __init__(self):
         super().__init__(
