@@ -9,6 +9,7 @@ class Limits(BaseModel):
 
     max_accounts: int
     max_scenarios: int
+    max_algorithms: int
     max_saved_runs: int
     max_runs_at_once: int
     max_runs_per_day_overall: int
@@ -22,6 +23,8 @@ class LimitsChange(Limits):
 
     max_accounts: Limit
     max_scenarios: Limit
+    # The ones who don't know this limit yet don't change it
+    max_algorithms: Limit | None = None
     max_saved_runs: Limit
     max_runs_at_once: Limit
     max_runs_per_day_overall: Limit
@@ -50,6 +53,7 @@ class GrantChange(BaseModel):
         Field(max_length=255, pattern=r"^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$"),
     ]
     max_scenarios: Limit | None = None
+    max_algorithms: Limit | None = None
     max_saved_runs: Limit | None = None
     max_runs_at_once: Limit | None = None
 
@@ -60,5 +64,6 @@ class GrantOut(BaseModel):
     id: int
     email: str
     max_scenarios: int | None
+    max_algorithms: int | None
     max_saved_runs: int | None
     max_runs_at_once: int | None
