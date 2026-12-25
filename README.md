@@ -19,6 +19,8 @@ Requests need the `API-KEY` header. What belongs to an account also needs `X-OWN
 
 A run without news for `RUN_TIMEOUT_SECONDS` is shown as failed.
 
+How the parts fit together: [docs/architecture.md](docs/architecture.md).
+
 ## Who sees what
 
 Algorithms, scenarios and runs are private until their owner makes them public or shares them with some emails. `scope` says which ones to list: `mine`, `shared`, `public`, `available` (these three) or `everyone`, only for admins.
