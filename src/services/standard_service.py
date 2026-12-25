@@ -28,6 +28,9 @@ class StandardService:
                 await known.update(
                     latest_version=algorithm.version,
                     standard_version=algorithm.version,
+                    # It can start to come from another repository
+                    license=algorithm.license,
+                    source_url=algorithm.source_url,
                 )
 
     @classmethod
