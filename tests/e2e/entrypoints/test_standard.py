@@ -76,11 +76,16 @@ async def test_they_say_the_license_of_the_code_of_others(client, example, ana):
     await keep(client, moved)
     assert (await find(client, moved, ana))["license"] is None
     await keep(
-        client, {**moved, "version": 3, "license": "GPL-3.0", "source_url": source}
+        client,
+        {**moved, "version": 3, "code": "x = 1", "license": "GPL-3.0", "source_url": source}
     )
     one = await find(client, moved, ana)
     assert (one["license"], one["source_url"]) == ("GPL-3.0", source)
     assert one["standard_version"] == 3
+    # Another number for the same code isn't a version
+    await keep(client, {**moved, "version": 4, "code": "x = 1"})
+    one = await find(client, moved, ana)
+    assert (one["latest_version"], one["license"]) == (3, None)
 
     for wrong in ("javascript:alert(1)", "http://example.com", 'https://a.b/"x'):
         body = [{**example, "source_url": wrong}]
@@ -101,13 +106,17 @@ async def test_only_admins_change_them(client, example, ana, admin):  # noqa: F8
     for method, address, data in changes:
         refused = await client.request(method, address, json=data, headers=ana)
         assert refused.status_code == 404, (method, address)
-    for method, address, data in changes[:2] + changes[3:4]:
+    for method, address, data in changes[:1] + changes[3:4]:
         done = await client.request(method, address, json=data, headers=admin)
         assert done.status_code in (200, 201), (method, address)
     changed = await find(client, example, ana)
-    assert changed["name"] == "Mine now" and changed["latest_version"] == 3
-    assert changed["standard_version"] == 2
+    assert changed["name"] == "Mine now"
     assert changed["paper"]["title"] == "Another"
+    # Its code only changes where it comes from. For something else there are copies
+    method, address, data = changes[1]
+    refused = await client.request(method, address, json=data, headers=admin)
+    assert refused.status_code == 409 and "Make a copy" in refused.json()["detail"]
+    assert changed["latest_version"] == changed["standard_version"] == 2
     # It would come back alone, so it is hidden instead
     refused = await client.delete(path, headers=admin)
     assert refused.status_code == 409
@@ -150,11 +159,8 @@ async def test_news_arrive_without_replacing_what_an_admin_wrote(
     assert (one["name"], one["description"]) == ("Closest", "By an admin")
 
     path = f"/algorithms/{one['uuid']}/versions"
-    await client.post(
-        path, json={"code": "admin = 1", "based_on_version": 3}, headers=admin
-    )
-    await keep(client, {**example, "version": 9, "code": "newer = 1"})
-    assert (await find(client, example, ana))["latest_version"] == 4
+    kept = (await client.get(path, headers=ana)).json()
+    assert [version["number"] for version in kept] == [3, 2]
 
 
 async def test_closed_tips_are_of_each_person(client, ana, bia):  # noqa: F811

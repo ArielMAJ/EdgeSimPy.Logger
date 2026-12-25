@@ -49,9 +49,10 @@ class AlgorithmModel(Shareable, HasPaper, ModelBase):
     """What it was copied from, such as "Ignis" """
     standard: Mapped[str] = mapped_column(String(40), nullable=True, unique=True)
     """The id of one that comes with the system. It is of nobody, and only admins change
-    it"""
+    what is said about it"""
     standard_version: Mapped[int] = mapped_column(Integer(), nullable=True)
-    """The last one that came with the system. A higher one was made by an admin"""
+    """The last one that came with the system. A higher one was made by an admin, when
+    they could"""
     license: Mapped[str] = mapped_column(String(40), nullable=True)
     """Of one adapted from the code of others, also after an admin changes it"""
     source_url: Mapped[str] = mapped_column(String(300), nullable=True)
