@@ -9,11 +9,16 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    select,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.database.models.model_base import ModelBase
-from src.database.models.publication_model import HasPaper
+from src.database.models.publication_model import (
+    PENDING,
+    HasPaper,
+    PublicationModel,
+)
 from src.database.models.share_model import Shareable
 
 
@@ -23,6 +28,15 @@ class AlgorithmModel(Shareable, HasPaper, ModelBase):
     __tablename__ = "algorithms"
     needs_approval = True
     """To be shown to everyone"""
+
+    @classmethod
+    def opens_by_link(cls):
+        """While an admin didn't answer. Refused, it is private again."""
+        return cls.id.in_(
+            select(PublicationModel.algorithm_id).where(
+                PublicationModel.status == PENDING
+            )
+        )
 
     uuid: Mapped[PyUUID] = mapped_column(
         UUID(), nullable=False, unique=True, index=True, default=uuid4

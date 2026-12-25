@@ -55,6 +55,8 @@ class AlgorithmOut(Seen):
     latest_version: int
     based_on: str | None
     paper: Paper | None
+    waiting: bool = False
+    """For an admin to show it to everyone. Until then it opens by its address"""
     created_at: datetime
     updated_at: datetime
 

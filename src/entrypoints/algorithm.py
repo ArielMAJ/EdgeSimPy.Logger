@@ -51,7 +51,7 @@ async def list_algorithms(
 
 @router.get("/{uuid}", response_model=AlgorithmOut)
 async def get_algorithm(owner: CurrentOwner, uuid: UUID):
-    return await SharingService.view(AlgorithmModel, owner, uuid)
+    return await PublicationService.open(owner, uuid)
 
 
 @router.patch("/{uuid}", response_model=AlgorithmOut)
