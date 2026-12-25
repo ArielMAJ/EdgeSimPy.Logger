@@ -65,6 +65,18 @@ async def test_they_are_of_nobody_and_open_for_everyone(
     assert code.json()["code"] == example["code"]
 
 
+async def test_they_say_the_license_of_the_code_of_others(client, example, ana):  # noqa: F811
+    source = "https://github.com/someone/algorithms"
+    await keep(client, {**example, "license": "GPL-3.0", "source_url": source})
+    one = await find(client, example, ana)
+    assert (one["license"], one["source_url"]) == ("GPL-3.0", source)
+
+    for wrong in ("javascript:alert(1)", "http://example.com", 'https://a.b/"x'):
+        body = [{**example, "source_url": wrong}]
+        response = await client.put("/algorithms/standard", json=body)
+        assert response.status_code == 422, wrong
+
+
 async def test_only_admins_change_them(client, example, ana, admin):  # noqa: F811
     await keep(client, example)
     path = f"/algorithms/{(await find(client, example, ana))['uuid']}"
