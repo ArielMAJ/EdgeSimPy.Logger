@@ -13,11 +13,17 @@ def anyio_backend():
     return "asyncio"
 
 
+@pytest.fixture(scope="session")
+async def app():
+    """One for all the tests, as each app connects to the database by itself."""
+    return get_app()
+
+
 @pytest.fixture
-async def client(monkeypatch):
+async def client(app, monkeypatch):
     monkeypatch.setattr(Config, "API_KEY", "test-key")
     async with AsyncClient(
-        transport=ASGITransport(app=get_app()),
+        transport=ASGITransport(app=app),
         base_url="http://test",
         headers={"API-KEY": "test-key"},
     ) as client:
