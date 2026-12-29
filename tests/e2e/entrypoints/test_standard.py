@@ -83,7 +83,7 @@ async def test_they_say_the_license_of_the_code_of_others(client, example, ana):
     assert (one["license"], one["source_url"]) == ("GPL-3.0", source)
     assert one["standard_version"] == 3
     # Another number for the same code isn't a version
-    await keep(client, {**moved, "version": 4, "code": "x = 1"})
+    await keep(client, {**moved, "version": 4, "code": "x = 1", "license": None})
     one = await find(client, moved, ana)
     assert (one["latest_version"], one["license"]) == (3, None)
 
@@ -91,6 +91,72 @@ async def test_they_say_the_license_of_the_code_of_others(client, example, ana):
         body = [{**example, "source_url": wrong}]
         response = await client.put("/algorithms/standard", json=body)
         assert response.status_code == 422, wrong
+
+
+async def test_what_is_about_the_code_changes_without_another_version(
+    client, example, ana, admin  # noqa: F811
+):
+    await keep(client, example)
+    one = await find(client, example, ana)
+    assert (one["is_instant"], one["license"], one["source_url"]) == (False, None, None)
+    path = f"/algorithms/{one['uuid']}"
+    await client.patch(path, json={"name": "By an admin"}, headers=admin)
+
+    source = "https://github.com/someone/algorithms"
+    about = {"is_instant": True, "license": "GPL-3.0", "source_url": source}
+    await keep(client, {**example, **about})
+    one = await find(client, example, ana)
+    assert {name: one[name] for name in about} == about
+    assert (one["name"], one["latest_version"]) == ("By an admin", 2)
+    # An older Orch, which doesn't know them
+    await keep(client, example)
+    one = await find(client, example, ana)
+    assert {name: one[name] for name in about} == about
+
+
+async def test_a_copy_is_instant_when_the_original_is(client, example, ana, bia):  # noqa: F811
+    await keep(client, {**example, "is_instant": True})
+    origin = (await find(client, example, ana))["uuid"]
+
+    async def copy(person, uuid, name="Another name"):
+        body = {"name": name, "code": "x = 1", "based_on_uuid": uuid}
+        made = await client.post("/algorithms", json=body, headers=person)
+        assert made.status_code == 201
+        return made.json()
+
+    mine = await copy(ana, origin)
+    assert mine["is_instant"] is True
+    assert (await copy(ana, mine["uuid"]))["is_instant"] is True
+    # The name says nothing, and what bia can't see isn't told
+    assert (await copy(ana, None, "Thea (instant)"))["is_instant"] is False
+    assert (await copy(bia, mine["uuid"]))["is_instant"] is False
+
+
+async def test_runs_say_if_their_algorithm_is_instant(client, example, ana):  # noqa: F811
+    await keep(client, {**example, "is_instant": True})
+    normal = {**example, "id": f"{example['id']}n"}
+    await keep(client, normal)
+    scenario = (
+        await client.post("/scenarios", json={"name": "City"}, headers=ana)
+    ).json()
+    for one, expected in ((example, True), (normal, False)):
+        uuid = (await find(client, one, ana))["uuid"]
+        # The first runs only have the id
+        for which in ({"algorithm_uuid": uuid}, {"algorithm": one["id"]}):
+            body = {
+                "scenario_uuid": scenario["uuid"],
+                "algorithm_version": one["version"],
+                **which,
+            }
+            made = await client.post("/runs", json=body, headers=ana)
+            assert made.status_code == 201
+            path = f"/runs/{made.json()['uuid']}"
+            for run in (made.json(), (await client.get(path, headers=ana)).json()):
+                assert run["is_instant"] is expected
+                assert run["algorithm_standard"] == one["id"]
+            code = await client.get(f"{path}/algorithm", headers=ana)
+            assert code.json()["code"] == one["code"]
+            await client.delete(path, headers=ana)
 
 
 async def test_only_admins_change_them(client, example, ana, admin):  # noqa: F811

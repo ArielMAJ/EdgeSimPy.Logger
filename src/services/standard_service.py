@@ -7,6 +7,8 @@ from src.schemas.algorithm_schema import StandardAlgorithm
 
 ONE_AT_A_TIME = 651
 """Of the lock, as many instances can bring the same news together"""
+ABOUT_THE_CODE = {"license", "source_url", "is_instant"}
+"""What only the repository of the code knows, so an admin never writes it"""
 
 
 class StandardService:
@@ -24,11 +26,20 @@ class StandardService:
             known = await AlgorithmModel.get(standard=algorithm.id)
             if known is None:
                 await cls._add(algorithm)
-            elif algorithm.version > known.latest_version == known.standard_version:
-                # It can start to come from another repository
-                await known.update(
-                    license=algorithm.license, source_url=algorithm.source_url
-                )
+                continue
+            # Also without another version. An older Orch doesn't send all of them, and
+            # what it doesn't know stays as it is
+            sent = algorithm.model_dump(
+                include=ABOUT_THE_CODE & algorithm.model_fields_set
+            )
+            news = {
+                name: value
+                for name, value in sent.items()
+                if getattr(known, name) != value
+            }
+            if news:
+                await known.update(**news)
+            if algorithm.version > known.latest_version == known.standard_version:
                 last = await AlgorithmVersionModel.get(
                     algorithm_id=known.id, number=known.latest_version
                 )
@@ -54,6 +65,7 @@ class StandardService:
             latest_version=algorithm.version,
             license=algorithm.license,
             source_url=algorithm.source_url,
+            is_instant=algorithm.is_instant,
             **{f"paper_{name}": value for name, value in paper.items()},
         )
         await cls._add_version(added, algorithm)
