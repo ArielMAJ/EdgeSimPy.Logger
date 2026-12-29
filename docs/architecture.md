@@ -79,6 +79,8 @@ erDiagram
 
 - Only versions and publications have a key of the database to their algorithm. The other lines are ids that the services
   check, so that a run keeps making sense after its scenario is deleted.
+- `algorithms.is_instant` is of the algorithm, and each run is answered with it. The first runs of the algorithms that come
+  with the system have only their id, and are found by it.
 - `limits` has each change of the limits of the system, and `grants` what an admin gave to an email.
 - `run_starts` counts the runs of a day, also of the ones that were deleted.
 

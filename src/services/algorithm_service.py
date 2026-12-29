@@ -23,18 +23,29 @@ from src.utils.dependencies import Owner
 
 
 class AlgorithmService:
-    @staticmethod
-    async def create(owner: Owner, data: AlgorithmCreate) -> AlgorithmModel:
+    @classmethod
+    async def create(cls, owner: Owner, data: AlgorithmCreate) -> AlgorithmModel:
         await QuotaService.reserve_algorithm(owner)
         algorithm = await AlgorithmModel.new(
             owner_id=owner.id,
             owner_name=owner.name[:255],
-            **data.model_dump(exclude={"code", "note"}),
+            is_instant=await cls._is_instant(owner, data.based_on_uuid),
+            **data.model_dump(exclude={"code", "note", "based_on_uuid"}),
         )
         await AlgorithmVersionModel.new(
             algorithm_id=algorithm.id, number=1, code=data.code, note=data.note
         )
         return (await SharingService.seen_by(owner, [algorithm]))[0]
+
+    @staticmethod
+    async def _is_instant(owner: Owner, origin: UUID | None) -> bool:
+        """Like the one it is a copy of, if it is still there for this person."""
+        if origin is None:
+            return False
+        try:
+            return (await SharingService.view(AlgorithmModel, owner, origin)).is_instant
+        except NotFoundException:
+            return False
 
     @classmethod
     async def update(

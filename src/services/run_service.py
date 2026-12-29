@@ -63,10 +63,16 @@ class RunService:
     ) -> tuple[AlgorithmModel, AlgorithmVersionModel]:
         """The code of a run, if its owner can still see it."""
         run = await RunModel.get(uuid=uuid, owner_id=owner.id)
-        if run is None or run.algorithm_uuid is None:
+        if run is None:
             raise NotFoundException(AlgorithmModel)
+        algorithm_uuid = run.algorithm_uuid
+        if algorithm_uuid is None:
+            standard = await AlgorithmModel.get(standard=run.algorithm)
+            if standard is None:
+                raise NotFoundException(AlgorithmModel)
+            algorithm_uuid = standard.uuid
         return await AlgorithmService.version(
-            owner, run.algorithm_uuid, run.algorithm_version
+            owner, algorithm_uuid, run.algorithm_version
         )
 
     @classmethod

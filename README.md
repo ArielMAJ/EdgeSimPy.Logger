@@ -13,7 +13,7 @@ The database only has **metadata**: names, counts, status, summaries and where t
 | `/algorithms` | Algorithms of an account. Their code is in `/algorithms/{uuid}/versions`, which never change |
 | `/algorithms/{uuid}/publication` | Asks an admin to show an algorithm to everyone, with its paper |
 | `/publications` | What is waiting for an admin, and the answers |
-| `/algorithms/standard` | The ones that come with the system, which the simulator describes. They are of nobody, and only admins change or hide them |
+| `/algorithms/standard` | The ones that come with the system, which Orch reads from the repositories of their code. They are of nobody, and only admins change or hide them |
 | `/closed-tips` | The tips of the app that each person already closed |
 | `/{kind}/{uuid}/sharing` | Who can see an algorithm, a scenario or a run |
 
@@ -32,6 +32,7 @@ Algorithms, scenarios and runs are private until their owner makes them public o
 - Sharing a run shares its results, not the code or the scenario behind it.
 - With `X-OWNER-EMAIL-PROVEN: false`, what was shared with that email stays closed.
 - A run keeps the name and the version of its algorithm, even if it is deleted later.
+- `is_instant` says whether services start at once, without download time. The repository of the code decides it, a copy is like the one it was made from, and a run is like its algorithm.
 
 ## Limits
 

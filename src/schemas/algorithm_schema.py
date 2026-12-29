@@ -32,6 +32,9 @@ class AlgorithmCreate(BaseModel):
     code: Code
     note: Note = ""
     based_on: str | None = Field(default=None, max_length=200)
+    """What people read, such as "Thea v1" """
+    based_on_uuid: UUID | None = None
+    """The one that it is a copy of, to be instant when that one is"""
 
 
 class AlgorithmUpdate(BaseModel):
@@ -62,13 +65,15 @@ class AlgorithmOut(Seen):
     standard_version: int | None = None
     license: str | None = None
     source_url: str | None = None
-    """Where its code came from. Without it, the simulator has the code"""
+    """Where its code came from"""
+    is_instant: bool = False
+    """Services start at once, without download time"""
     created_at: datetime
     updated_at: datetime
 
 
 class StandardAlgorithm(BaseModel):
-    """One that comes with the system, from the simulator or from another repository."""
+    """One that comes with the system, from the repository that has its code."""
 
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
     name: Name
@@ -80,6 +85,7 @@ class StandardAlgorithm(BaseModel):
     source_url: str | None = Field(
         default=None, max_length=300, pattern=r"^https://[^\s<>\"]+$"
     )
+    is_instant: bool = False
 
 
 class VersionOut(BaseModel):

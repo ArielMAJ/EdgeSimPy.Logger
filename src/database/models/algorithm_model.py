@@ -4,11 +4,13 @@ from uuid import uuid4
 from sqlalchemy import (
     UUID,
     BigInteger,
+    Boolean,
     ForeignKey,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    false,
     select,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -56,7 +58,12 @@ class AlgorithmModel(Shareable, HasPaper, ModelBase):
     license: Mapped[str] = mapped_column(String(40), nullable=True)
     """Of one adapted from the code of others, also after an admin changes it"""
     source_url: Mapped[str] = mapped_column(String(300), nullable=True)
-    """Where that code is. Empty when the simulator itself has it"""
+    """Where its code is published"""
+    is_instant: Mapped[bool] = mapped_column(
+        Boolean(), nullable=False, default=False, server_default=false()
+    )
+    """Services start at once, without download time. A copy is like the one it was made
+    from, whatever its name"""
 
     def is_changed_by(self, owner) -> bool:
         if self.standard is not None:

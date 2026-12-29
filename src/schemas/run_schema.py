@@ -13,7 +13,7 @@ CUSTOM = "custom"
 class RunCreate(BaseModel):
     scenario_uuid: UUID
     algorithm: str = Field(default=CUSTOM, min_length=1, max_length=50)
-    """One of the examples, unless there is an `algorithm_uuid`"""
+    """The id of one that comes with the system, unless there is an `algorithm_uuid`"""
     algorithm_uuid: UUID | None = None
     algorithm_version: int | None = Field(default=None, ge=1)
     """The last one, when it isn't said"""
@@ -40,6 +40,10 @@ class RunOut(Seen):
     algorithm_uuid: UUID | None
     algorithm_version: int
     algorithm_name: str | None
+    algorithm_standard: str | None
+    """The id of its algorithm, when it comes with the system"""
+    is_instant: bool
+    """Whether its algorithm is"""
     max_steps: int
     seed: int
     stop_when_placed: bool
@@ -56,7 +60,7 @@ class RunOut(Seen):
 
 
 class RunAlgorithmOut(BaseModel):
-    """What the simulator needs to run the algorithm of a person."""
+    """What the simulator needs to run an algorithm."""
 
     name: str
     version: int

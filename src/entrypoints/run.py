@@ -48,7 +48,7 @@ async def get_run(owner: CurrentOwner, uuid: UUID):
 
 @router.get("/{uuid}/algorithm", response_model=RunAlgorithmOut)
 async def get_run_algorithm(owner: CurrentOwner, uuid: UUID):
-    """The code of a run of someone's algorithm. Only for the owner of the run."""
+    """The code that a run uses. Only for the owner of the run."""
     algorithm, version = await RunService.algorithm(owner, uuid)
     return RunAlgorithmOut(
         name=algorithm.name, version=version.number, code=version.code

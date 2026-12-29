@@ -53,7 +53,7 @@ async def list_algorithms(
 
 @router.put("/standard", status_code=204)
 async def keep_standard(algorithms: list[StandardAlgorithm]) -> None:
-    """The ones that come with the system, whenever the simulator has news."""
+    """The ones that come with the system, whenever Orch reads them."""
     await StandardService.keep(algorithms)
 
 
